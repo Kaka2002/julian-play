@@ -256,7 +256,9 @@ function PrepararRelease {
 
     try {
         ExecutarComando -Comando $Git -Argumentos @('archive', '--format=zip', "--output=$arquivoZip", $CommitAlvo) -MensagemErro 'Nao foi possivel preparar o codigo candidato.' -Diretorio $diretorioProjeto
-        Expand-Archive -LiteralPath $arquivoZip -DestinationPath $pastaRelease -Force
+        # O destino acaba de ser criado. Use a sobrecarga compatível com o .NET Framework do PowerShell 5.1.
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        [IO.Compression.ZipFile]::ExtractToDirectory($arquivoZip, $pastaRelease)
         Remove-Item -LiteralPath $arquivoZip -Force
 
         if ($InstalarDependencias) {

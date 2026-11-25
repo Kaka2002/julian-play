@@ -2585,3 +2585,9 @@ pm ci normalmente.
 - Impacto nos perfis: instalação administradora, clientes comerciais no servidor e instalação local recebem o atalho. Painel Mestre sem impacto.
 - Bancos, cadastros, configurações, backups e sessões WhatsApp preservados. Sem migração ou ação manual após deploy.
 - Validação: sintaxe, diff e renderização para dois IDs aprovados. Em cópia isolada, 263 testes internos e 26 de navegador aprovados. Pacote e ZIP de teste gerados e hash externo conferido. O pacote de teste ficou sem assinatura.
+
+## Correção da extração do candidato no PowerShell 5.1 — versão 1.4.28
+
+- A dupla falha da CI #327 ocorreu na extração do ZIP de git archive. A preparação usa a sobrecarga de dois argumentos do .NET Framework e mantém o destino temporário exclusivo, as validações e o rollback.
+- Impacto no deploy Windows do Mestre, administrador e instalações comerciais no servidor. A instalação local recebe a versão atualizada. Bancos, cadastros, configurações, comprovantes, backups, sessões do WhatsApp e integração Lume são preservados. Sem migração ou ação manual após deploy.
+- Validação local com Node 20.20.2: 263 testes internos, incluindo a extração real do candidato, 26 de navegador e instalação limpa aprovados. Parse do script e diff conferidos. Pacote e ZIP de teste gerados e hash externo verificado. O pacote de teste ficou sem assinatura.
