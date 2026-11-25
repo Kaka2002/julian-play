@@ -1,12 +1,6 @@
 name: Validacao do Julian Play
 
 on:
-  push:
-    branches:
-      - main
-  pull_request:
-    branches:
-      - main
   workflow_dispatch:
 
 concurrency:

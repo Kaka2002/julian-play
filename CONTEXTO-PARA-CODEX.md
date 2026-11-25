@@ -2591,3 +2591,9 @@ pm ci normalmente.
 - A dupla falha da CI #327 ocorreu na extração do ZIP de git archive. A preparação usa a sobrecarga de dois argumentos do .NET Framework e mantém o destino temporário exclusivo, as validações e o rollback.
 - Impacto no deploy Windows do Mestre, administrador e instalações comerciais no servidor. A instalação local recebe a versão atualizada. Bancos, cadastros, configurações, comprovantes, backups, sessões do WhatsApp e integração Lume são preservados. Sem migração ou ação manual após deploy.
 - Validação local com Node 20.20.2: 263 testes internos, incluindo a extração real do candidato, 26 de navegador e instalação limpa aprovados. Parse do script e diff conferidos. Pacote e ZIP de teste gerados e hash externo verificado. O pacote de teste ficou sem assinatura.
+
+## Validação remota sob demanda — versão 1.4.28
+
+- A suíte do GitHub passa a rodar sob demanda pela ação Run workflow. Push e pull request deixam de consumir minutos automaticamente. A aprovação local e a validação candidata do deploy continuam obrigatórias.
+- Mudança operacional aplicável à entrega dos quatro perfis. Bancos, configurações, backups e sessões são preservados. Sem migração. A confirmação remota fica disponível mediante acionamento manual.
+- Validação: Node 20, 263 testes internos, 26 de navegador e instalação limpa aprovados. ZIP de teste conferido por SHA-256. A última execução automática da correção de extração passou no GitHub (45611343272).

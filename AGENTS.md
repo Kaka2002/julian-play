@@ -34,7 +34,7 @@ de clientes ou outros segredos.
 - O Painel Mestre cria e administra instalacoes isoladas.
 - Cada instalacao possui porta, banco, sessao do WhatsApp, processo PM2 e `DATA_DIR` proprios.
 - O perfil e definido principalmente por `LICENSE_ROLE`, `LICENSE_CUSTOMER_NAME` e `JULIAN_PLAY_APP_NAME`.
-- O deploy oficial e executado por `deploy.ps1`, acionado pelo GitHub Actions depois de push na branch `main`.
+- O deploy oficial e executado por `deploy.ps1` no servidor depois de publicar a versao validada na branch `main`.
 
 ### Instalacao local no computador do cliente
 
@@ -95,10 +95,9 @@ Quando a alteracao afetar perfil ou permissao, validar ao menos os cenarios:
 
 Quando o deploy for acionado pelo servidor de produção, a sequência é: validar
 localmente, fazer commit e push, executar o deploy assim que o código estiver
-disponível, validar os dois painéis, gerar o pacote e o ZIP e acompanhar o
-workflow do GitHub em paralelo. O workflow não precisa terminar antes do
-deploy; se falhar, a atualização deve ser interrompida ou revertida conforme o
-erro.
+disponível, validar os dois painéis e gerar o pacote e o ZIP. Se uma validação
+remota for acionada, acompanhe-a em paralelo. Se falhar, interrompa ou reverta a
+atualização conforme o erro.
 
 Sempre informar comandos prontos para:
 
@@ -111,10 +110,12 @@ Sempre informar comandos prontos para:
 O `deploy.ps1` deve recriar o pacote de instalacao local no servidor depois de uma atualizacao bem-sucedida.
 
 Antes do commit final, confirmar que codigo, versao, `CONTEXTO-PARA-CODEX.md` e
-`AUDITORIA-MELHORIAS.md` descrevem a mesma entrega. Depois do push para `main`,
-acompanhar o workflow `Validacao do Julian Play` ate o resultado final sempre
-que houver acesso ao GitHub; se a API estiver indisponivel ou limitada,
-informar claramente que a confirmacao remota ficou pendente.
+`AUDITORIA-MELHORIAS.md` descrevem a mesma entrega. Antes do push para `main`,
+valide localmente o candidato exato com `npm run test:entrega`, usando a mesma
+versao principal do Node declarada no workflow. A suite completa do GitHub
+`Validacao do Julian Play` e manual (`workflow_dispatch`). Quando acionada,
+acompanhe ate o resultado final. Se a API estiver indisponivel ou limitada,
+informe que a confirmacao remota ficou pendente.
 
 14. A integracao Lume Player e opt-in por configuracao privada no DATA_DIR da instalacao administradora. Nunca incluir .lume-whatsapp.json ou .lume-whatsapp-envios em Git ou pacotes, nem habilitar em clientes comerciais. Validar com servico simulado; envios reais somente para destinatarios autorizados.
 
