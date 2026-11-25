@@ -1046,3 +1046,8 @@ eady ao PM2 assim que o servidor HTTP inicia, antes da inicialização do WhatsA
 
 - O bot administrador aceita somente avisos cifrados da instalação Lume: teste grátis ao iniciar e contrato Pix após aprovação. Mensagens incluem código, DNS, plano, quantidade e vencimento, sem chave privada. O consumidor não envia aviso de pagamento pendente e verifica remetente autorizado e elegibilidade do job.
 - Teste dedicado do consumidor: 9/9; testes de entrega: 261/261 internos e 26/26 E2E aprovados, com comprovante de 48 horas. `test:pacote-limpo` aprovado; manifesto Ed25519 e SHA-256 do pacote 1.4.25 conferidos. O empacotador exclui `.tools` e `.julian-master-install.json`, com teste de regressão. Nenhum dado de sessão/configuração Lume foi lido ou alterado. Sem deploy nem envio real; site/deploy e teste autorizado ainda pendentes.
+
+## Implementado — atalho de cadastro em vencimentos próximos — versão 1.4.27
+
+- A ação “Ver cadastro” usa a rota autenticada existente. Disponível no administrador, comercial e local. Painel Mestre sem impacto. Nenhuma alteração de dados ou ação manual após deploy.
+- Validação: sintaxe, diff e renderização para dois IDs aprovados. Em cópia isolada, 263 testes internos e 26 de navegador aprovados. Pacote e ZIP de teste gerados e hash externo conferido. O pacote de teste ficou sem assinatura.

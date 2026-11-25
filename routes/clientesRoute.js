@@ -3115,6 +3115,10 @@ function layout({ titulo, conteudo, mensagem = '', ativo = 'painel', config = {}
                 text-align: left;
             }
 
+            .client-row .row-actions {
+                grid-column: 2;
+            }
+
             form.fields {
                 grid-template-columns: 1fr;
             }
@@ -8259,9 +8263,12 @@ function cardVencimento(cliente) {
             <div class="due-date">${escapar(formatarDataHoraCurta(vencimento))}</div>
         </div>
         <span class="badge ${statusClasse(cliente.status)}">${escapar(cliente.status || '-')}</span>
-        <form method="post" action="/clientes/${escapar(cliente.id)}/enviar-aviso-vencimento" onsubmit="return confirm('Enviar aviso de vencimento próximo para este cliente?');">
-            <button class="button secondary icon-only" type="submit" title="Enviar aviso de vencimento">${icon('whats')}</button>
-        </form>
+        <div class="row-actions">
+            <form method="post" action="/clientes/${escapar(cliente.id)}/enviar-aviso-vencimento" onsubmit="return confirm('Enviar aviso de vencimento próximo para este cliente?');">
+                <button class="button secondary icon-only" type="submit" title="Enviar aviso de vencimento">${icon('whats')}</button>
+            </form>
+            <a class="button secondary" href="/clientes/${escapar(cliente.id)}/editar" aria-label="Ver cadastro de ${escapar(cliente.nome)}">Ver cadastro</a>
+        </div>
     </div>`;
 }
 

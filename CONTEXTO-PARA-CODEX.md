@@ -2578,3 +2578,10 @@ pm ci normalmente.
 - Afeta administrador, comerciais e instalações locais; Mestre mantém seu escopo. Preserva bancos, sessões, backups, vencimentos e bônus. Sem migração. Validar em aparelho autorizado e conferir o histórico antes de repetir um envio incerto. Validação oficial aprovada nas fontes finais: 258 testes internos e 26 de navegador, com comprovante de 48 horas. Pacote 1.4.24 gerado e ZIP externo conferido por SHA-256. Teste em aparelho real e publicação pendentes.
 
 - Bloqueio de reenvio na 1.4.24: card consulta a reserva anual já registrada nas notas da instalação e retira o botão após confirmação ou reserva incerta. O POST continua protegido pela mesma reserva persistente, incluindo notas do envio automático legado. Revisão do bônus permanece disponível separadamente. Sem mudança de esquema ou reprocessamento de dados.
+
+## Acesso ao cadastro pelo vencimento próximo — versão 1.4.27
+
+- A lista de vencimentos próximos do Painel de Controle oferece “Ver cadastro” à direita de cada cliente, junto ao aviso do WhatsApp. O link abre a tela de edição existente pelo ID do cliente.
+- Impacto nos perfis: instalação administradora, clientes comerciais no servidor e instalação local recebem o atalho. Painel Mestre sem impacto.
+- Bancos, cadastros, configurações, backups e sessões WhatsApp preservados. Sem migração ou ação manual após deploy.
+- Validação: sintaxe, diff e renderização para dois IDs aprovados. Em cópia isolada, 263 testes internos e 26 de navegador aprovados. Pacote e ZIP de teste gerados e hash externo conferido. O pacote de teste ficou sem assinatura.
