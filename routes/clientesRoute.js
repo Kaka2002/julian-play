@@ -6352,14 +6352,22 @@ function secaoConfirmacaoAssinatura(cliente = {}) {
     </section>`;
 }
 
-function secaoPixPlanoCliente(cliente = {}) {
+function planoDisponivelParaPix(plano) {
+    return Number(plano.ativo ?? 1) !== 0 && Number(plano.dias) > 0
+        && numeroMoeda(plano.valor) > 0 && !ehPlanoBonusMensal(plano);
+}
+
+function secaoPixPlanoCliente(cliente = {}, planos = []) {
     if (!cliente.id) return '';
+
+    const opcoes = [{ valor: '', texto: 'Plano atual do cliente' }, ...planos.filter(planoDisponivelParaPix)
+        .map(plano => ({ valor: plano.id, texto: plano.nome + ' — R$ ' + valorMoedaPix(numeroMoeda(plano.valor)) }))];
 
     return `<section class="panel" id="pix-plano" style="margin-top:24px;">
         <div class="panel-head">
             <div>
                 <h2 class="panel-title">PIX do plano</h2>
-                <div class="subtitle">Escolha o envio pelo robô conectado ou prepare o PIX para enviar pelo seu WhatsApp.</div>
+                <div class="subtitle">Escolha o plano para enviar o QR Code pelo robô ou preparar o código PIX para envio manual.</div>
             </div>
         </div>
         <div style="padding:28px;">
@@ -6368,9 +6376,11 @@ function secaoPixPlanoCliente(cliente = {}) {
                 Valor: <strong>R$ ${escapar(cliente.valorPlano || '0,00')}</strong>
             </div>
             <form method="post" action="/clientes/${escapar(cliente.id)}/enviar-pix-plano" onsubmit="return event.submitter?.value === 'manual' || confirm('Enviar PIX pelo robô conectado?');">
+                ${campo({ nome: 'planoCobrancaId', label: 'Plano da cobrança', opcoes })}
                 <button class="button green" type="submit">${icon('financeiro')} Enviar PIX pelo robô</button>
                 <button class="button secondary" type="submit" name="modoEnvio" value="manual">Preparar PIX manual</button>
             </form>
+            <p class="helper">Ao escolher um plano da lista, você envia uma proposta com PIX de conferência manual. Depois de confirmar o pagamento, altere o plano no cadastro.</p>
         </div>
     </section>`;
 }
@@ -7326,7 +7336,7 @@ function formularioCliente(cliente = {}, listas = {}, opcoesFormulario = {}) {
 
     const extras = [
         secaoConfirmacaoAssinatura(cliente),
-        secaoPixPlanoCliente(cliente),
+        secaoPixPlanoCliente(cliente, listas.planos),
         secaoRenovacaoCliente(cliente, listas, pagamentos),
         secaoHistoricoBonus(cliente, opcoesFormulario.historicoBonus),
         secaoBonusCliente(cliente),
@@ -10586,6 +10596,8 @@ router.get('/clientes/exportar.csv', async (req, res) => {
 });
 
 router.use(criarClientesAcoesRoute({
+    listarTiposPlanos,
+    planoDisponivelParaPix,
     listarHistoricoBonus: require('../services/bonusService').listarHistoricoBonus,
     identificarOrigemBonus: require('../services/bonusService').identificarOrigemBonus,
     CHAVE_MODELO_TESTE_EXPIRADO_ASSINATURA,

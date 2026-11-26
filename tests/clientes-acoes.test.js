@@ -33,6 +33,36 @@ test('PIX manual prepara sem consultar WhatsApp nem registrar envio', async () =
     assert.match(tela, /wa.me\/5511999999999\?text=PIX%20teste/);
 });
 
+test('Proposta PIX usa as condicoes do catalogo e preserva o cadastro no envio', async () => {
+    const cliente = { id: 7, nome: 'Teste', telefone: '5511999999999', plano: 'Mensal', tipoPlanoId: 1, diasContrato: 30, valorPlano: '30,00' };
+    const plano = { id: 2, nome: 'Anual', dias: 365, valor: '300,00' };
+    const executar = preparar({
+        buscarClientePorId: async () => cliente,
+        listarTiposPlanos: async () => [plano],
+        planoDisponivelParaPix: () => true,
+        prepararPlanoPixDoPlanoCliente: dados => ({ nome: dados.plano, valor: dados.valorPlano }),
+        getStatusWhatsApp: () => ({ conectado: true }),
+        getClient: () => ({}),
+        resolverDestinoWhatsApp: async () => '5511999999999@c.us',
+        enviarQRCodePIXParaDestino: async (_client, _destino, pix, opcoes) => {
+            assert.deepEqual(pix, { nome: 'Anual', valor: '300,00' });
+            assert.equal(opcoes.clienteId, 7);
+            assert.equal(opcoes.tipo, 'proposta');
+            assert.equal(opcoes.tipoPlanoId, 2);
+            assert.equal(opcoes.diasContrato, 365);
+            assert.equal(opcoes.valorPlano, '300,00');
+            return true;
+        },
+        adicionarNotaCliente: async () => {}
+    });
+    const invalido = await executar('post', '/clientes/:id/enviar-pix-plano', { body: { planoCobrancaId: '999' } });
+    assert.match(invalido.url, /Selecione um plano ativo/);
+    const resultado = await executar('post', '/clientes/:id/enviar-pix-plano', { body: { planoCobrancaId: '2', valorPlano: '0,01' } });
+    assert.match(resultado.url, /PIX do plano enviado ao cliente/);
+    assert.equal(cliente.tipoPlanoId, 1);
+    assert.equal(cliente.valorPlano, '30,00');
+});
+
 test('previa manual escapa conteudo e nao cria link com telefone invalido', () => {
     const { telaEnvioManual } = require('../services/envioManualService');
     const html = telaEnvioManual({ id: 7, nome: '<img>', telefone: '123' }, '</textarea><script>alert(1)</script>');

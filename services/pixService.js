@@ -325,6 +325,11 @@ ${RODAPE_ATENDIMENTO}`;
 }
 
 function legendaPixPorContexto(plano, options = {}, configPix = configuracaoPixPadrao()) {
+    if (options.tipo === 'proposta') {
+        return '💳 *Proposta de plano: ' + plano.nome + '*\n💰 *Valor:* R$ ' + plano.valor
+            + '\n\nPague pelo QR Code e envie o comprovante para conferência. A mudança de plano será feita depois da confirmação.';
+    }
+
     if (options.tipo === 'renovacao') {
         return legendaPixRenovacao(plano, options.nomeCliente || 'não informado', configPix);
     }
@@ -455,7 +460,7 @@ async function enviarQRCodePIXParaDestino(client, destino, plano, options = {}) 
         }
 
         configPix = await obterConfiguracaoPix();
-        const cobrancaAutomatica = await criarCobrancaMercadoPago(planoPix, options);
+        const cobrancaAutomatica = options.tipo === 'proposta' ? null : await criarCobrancaMercadoPago(planoPix, options);
         const media = cobrancaAutomatica
             ? new MessageMedia('image/png', cobrancaAutomatica.qrCodeBase64, planoPix.arquivoQr)
             : await gerarQRCodeAutomatico(planoPix, configPix);
@@ -521,9 +526,9 @@ ${RODAPE_ATENDIMENTO}`, { sendSeen: false }),
 async function prepararPixEnvioManual(plano, options = {}) {
     const planoPix = normalizarPlanoPix(plano);
     if (planoPix.valorNumero <= 0) throw new Error('O plano precisa ter valor maior que zero.');
-    const cobranca = await criarCobrancaMercadoPago(planoPix, options);
+    const cobranca = options.tipo === 'proposta' ? null : await criarCobrancaMercadoPago(planoPix, options);
     const codigo = cobranca ? cobranca.qrCode : gerarPixCopiaECola(planoPix, await obterConfiguracaoPix());
-    return `Olá, ${options.nomeCliente || 'cliente'}!\n\nCobrança do plano ${planoPix.nome}\nValor: R$ ${planoPix.valor}\n\nPIX copia e cola:\n${codigo}\n\n${cobranca ? 'O pagamento será conferido pelo sistema.' : 'Após pagar, envie o comprovante para conferência.'}`;
+    return `Olá, ${options.nomeCliente || 'cliente'}!\n\n${options.tipo === 'proposta' ? 'Proposta de plano: ' : 'Cobrança do plano '}${planoPix.nome}\nValor: R$ ${planoPix.valor}\n\nPIX copia e cola:\n${codigo}\n\n${cobranca ? 'O pagamento será conferido pelo sistema.' : 'Após pagar, envie o comprovante para conferência.'}`;
 }
 
 module.exports = {

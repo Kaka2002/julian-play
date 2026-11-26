@@ -1063,3 +1063,10 @@ eady ao PM2 assim que o servidor HTTP inicia, antes da inicialização do WhatsA
 - A suíte do GitHub passa a rodar sob demanda pela ação Run workflow. Push e pull request deixam de consumir minutos automaticamente. A aprovação local e a validação candidata do deploy continuam obrigatórias.
 - Mudança operacional aplicável à entrega dos quatro perfis. Bancos, configurações, backups e sessões são preservados. Sem migração. A confirmação remota fica disponível mediante acionamento manual.
 - Validação: Node 20, 263 testes internos, 26 de navegador e instalação limpa aprovados. ZIP de teste conferido por SHA-256. A última execução automática da correção de extração passou no GitHub (45611343272).
+
+## Implementado — escolha do plano na cobrança PIX — versão 1.4.29
+
+- No cadastro, a seção PIX do plano permite cobrar o plano atual ou selecionar um plano ativo com preço positivo e duração válida. O servidor consulta o catálogo da instalação pelo ID. O robô envia o QR Code e o modo manual prepara o PIX copia e cola. A proposta usa o PIX estático da instalação e exige chave configurada.
+- O envio preserva o contrato atual, os cadastros, bancos, configurações, backups e sessões. O operador confere o pagamento e troca o plano manualmente. O envio do PIX do plano atual conserva a renovação existente, inclusive no Mercado Pago.
+- Impacto: administrador, cliente comercial no servidor e instalação local. Painel Mestre sem alteração. Sem migração ou ação manual após deploy.
+- Validação: sintaxe JavaScript e diff aprovados. Em cópia isolada com Node 20, passaram 264 testes internos, 26 de navegador e instalação limpa. ZIP de teste gerado e conferido por SHA-256. Nenhum PIX real gerado ou enviado.

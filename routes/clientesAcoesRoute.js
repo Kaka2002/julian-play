@@ -49,6 +49,8 @@ function criarClientesAcoesRoute(deps = {}) {
         listarModelos,
         listarNotasCliente,
         listarPagamentosCliente,
+        listarTiposPlanos,
+        planoDisponivelParaPix,
         logControleClientes,
         marcarPagamentoMensagem,
         modeloManualEnviaPix,
@@ -368,14 +370,31 @@ router.post('/clientes/:id/enviar-pix-plano', async (req, res) => {
             return res.redirect(montarUrlClienteMensagem(req.params.id, 'Cliente não encontrado.'));
         }
 
+        const planoCobrancaId = req.body?.planoCobrancaId ?? '';
+        let dadosPlano = cliente;
+        let planoBase;
+        if (planoCobrancaId !== '') {
+            const plano = typeof planoCobrancaId === 'string' && /^\d+$/.test(planoCobrancaId)
+                ? (await listarTiposPlanos()).find(item => String(item.id) === planoCobrancaId)
+                : null;
+            if (!plano || !planoDisponivelParaPix(plano)) {
+                return res.redirect(montarUrlClienteMensagem(cliente.id, 'Selecione um plano ativo com preço e duração válidos.'));
+            }
+            planoBase = plano;
+            dadosPlano = { plano: plano.nome, tipoPlanoId: plano.id, diasContrato: plano.dias, valorPlano: plano.valor };
+        } else {
+            planoBase = buscarPlanoPorNome(cliente.plano) || { nome: cliente.plano || 'Plano', valor: cliente.valorPlano || '0,00' };
+        }
+
+        const planoPix = prepararPlanoPixDoPlanoCliente(dadosPlano, planoBase);
+        const opcoesPix = {
+            tipo: planoCobrancaId === '' ? 'renovacao' : 'proposta', nomeCliente: cliente.nome || 'cliente', clienteId: cliente.id,
+            plano: dadosPlano.plano, tipoPlanoId: dadosPlano.tipoPlanoId,
+            diasContrato: dadosPlano.diasContrato, valorPlano: dadosPlano.valorPlano, assinaturaApp: '0,00'
+        };
+
         if (req.body?.modoEnvio === 'manual') {
-            const planoBase = buscarPlanoPorNome(cliente.plano) || { nome: cliente.plano || 'Plano', valor: cliente.valorPlano || '0,00' };
-            const planoPix = prepararPlanoPixDoPlanoCliente(cliente, planoBase);
-            const mensagem = await prepararPixEnvioManual(planoPix, {
-                tipo: 'renovacao', nomeCliente: cliente.nome, clienteId: cliente.id,
-                plano: cliente.plano, tipoPlanoId: cliente.tipoPlanoId,
-                diasContrato: cliente.diasContrato, valorPlano: cliente.valorPlano, assinaturaApp: '0,00'
-            });
+            const mensagem = await prepararPixEnvioManual(planoPix, opcoesPix);
             return renderizar(res, { titulo: 'Envio manual', conteudo: telaEnvioManual(cliente, mensagem), ativo: 'clientes' });
         }
 
@@ -386,23 +405,8 @@ router.post('/clientes/:id/enviar-pix-plano', async (req, res) => {
             return res.redirect(montarUrlClienteMensagem(cliente.id, 'WhatsApp não está conectado para enviar o PIX do plano.'));
         }
 
-        const planoBase = buscarPlanoPorNome(cliente.plano) || {
-            nome: cliente.plano || 'Plano',
-            valor: cliente.valorPlano || '0,00'
-        };
-        const planoPix = prepararPlanoPixDoPlanoCliente(cliente, planoBase);
         const destino = await resolverDestinoWhatsApp(client, cliente.telefone);
-
-        const enviado = await enviarQRCodePIXParaDestino(client, destino, planoPix, {
-            tipo: 'renovacao',
-            nomeCliente: cliente.nome || 'cliente',
-            clienteId: cliente.id,
-            plano: cliente.plano,
-            tipoPlanoId: cliente.tipoPlanoId,
-            diasContrato: cliente.diasContrato,
-            valorPlano: cliente.valorPlano,
-            assinaturaApp: '0,00'
-        });
+        const enviado = await enviarQRCodePIXParaDestino(client, destino, planoPix, opcoesPix);
 
         if (!enviado) {
             throw new Error('Não foi possível enviar o QR Code PIX.');
