@@ -2604,3 +2604,10 @@ pm ci normalmente.
 - O envio preserva o contrato atual, os cadastros, bancos, configurações, backups e sessões. O operador confere o pagamento e troca o plano manualmente. O envio do PIX do plano atual conserva a renovação existente, inclusive no Mercado Pago.
 - Impacto: administrador, cliente comercial no servidor e instalação local. Painel Mestre sem alteração. Sem migração ou ação manual após deploy.
 - Validação: sintaxe JavaScript e diff aprovados. Em cópia isolada com Node 20, passaram 264 testes internos, 26 de navegador e instalação limpa. ZIP de teste gerado e conferido por SHA-256. Nenhum PIX real gerado ou enviado.
+
+
+## Atualização da biblioteca WhatsApp Web — versão 1.4.30
+
+- Atualiza whatsapp-web.js de 1.34.7 para 1.34.8 após falhas na inicialização com leitura de Socket em módulo nulo. A recuperação da sessão real ainda precisa ser confirmada.
+- Afeta a instalação administradora, comerciais no servidor e instalações locais com robô. Painel Mestre sem alteração funcional. Preserva bancos, configurações, backups e sessões. Sem migração.
+- Validação isolada com Node 20: suíte interna, 26 testes de navegador e instalação limpa aprovados, com ZIP de teste conferido. Após o deploy, validar conexão, um comando comercial e um de gestão em aparelho real. Nenhuma sessão de produção utilizada nos testes.
