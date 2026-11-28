@@ -23,12 +23,27 @@ const { registrarComprovanteWhatsapp } = require('../services/pagamentoManualSer
 const { registrarCicloWhatsApp } = require('../services/diagnosticoSessaoWhatsappService');
 
 const DATA_DIR = process.env.DATA_DIR || (process.env.RENDER ? '/var/data' : path.join(__dirname, '..'));
-const AUTH_DATA_PATH = process.env.WWEBJS_AUTH_PATH || path.join(DATA_DIR, '.wwebjs_auth');
+function lerRecuperacaoWhatsApp() {
+    try {
+        const arquivo = path.join(DATA_DIR, '.wwebjs_auth-recuperacao.json');
+        const dados = JSON.parse(fs.readFileSync(arquivo, 'utf8').replace(/^\uFEFF/, ''));
+        if (typeof dados?.perfil !== 'string' || typeof dados.versaoWeb !== 'string'
+            || !/^\.wwebjs_auth-[a-z0-9-]+$/i.test(dados.perfil) || !/^\d+(?:\.\d+)+$/.test(dados.versaoWeb)) return {};
+        return dados;
+    } catch (erro) {
+        if (erro.code !== 'ENOENT') console.warn('Configuração local de recuperação do WhatsApp inválida.');
+        return {};
+    }
+}
+
+const recuperacao = lerRecuperacaoWhatsApp();
+const AUTH_DATA_PATH = process.env.WWEBJS_AUTH_PATH
+    || path.join(DATA_DIR, recuperacao.perfil || '.wwebjs_auth');
 const CACHE_DATA_PATH = process.env.WWEBJS_CACHE_PATH || path.join(DATA_DIR, '.wwebjs_cache');
 const PROJECT_CACHE_DATA_PATH = process.env.WWEBJS_PROJECT_CACHE_PATH || path.join(__dirname, '..', '.wwebjs_cache');
 // Cache fixo somente por escolha explícita; HTML antigo não deve substituir
 // silenciosamente a versão entregue pelo WhatsApp em todas as inicializações.
-const WEB_VERSION_PIN = String(process.env.WWEBJS_WEB_VERSION || '').trim();
+const WEB_VERSION_PIN = String(process.env.WWEBJS_WEB_VERSION || recuperacao.versaoWeb || '').trim();
 const WEB_VERSION_CACHE_PATHS = [...new Set([CACHE_DATA_PATH, PROJECT_CACHE_DATA_PATH])];
 
 function localizarCacheWebFixado() {

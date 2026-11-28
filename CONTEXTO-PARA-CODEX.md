@@ -2611,3 +2611,18 @@ pm ci normalmente.
 - Atualiza whatsapp-web.js de 1.34.7 para 1.34.8 após falhas na inicialização com leitura de Socket em módulo nulo. A recuperação da sessão real ainda precisa ser confirmada.
 - Afeta a instalação administradora, comerciais no servidor e instalações locais com robô. Painel Mestre sem alteração funcional. Preserva bancos, configurações, backups e sessões. Sem migração.
 - Validação isolada com Node 20: suíte interna, 26 testes de navegador e instalação limpa aprovados, com ZIP de teste conferido. Após o deploy, validar conexão, um comando comercial e um de gestão em aparelho real. Nenhuma sessão de produção utilizada nos testes.
+
+
+## Recuperação da inicialização do WhatsApp em produção — 1.4.30, 27/11/2026
+
+- Na instalação administradora, o HTML entregue pelo WhatsApp Web carregou por HTTPS, mas o módulo de conexão ficou indisponível e o cliente expirou. Perfil novo reproduziu o erro. O cache local 2.3000.1047819263 chegou ao QR em perfil isolado com a configuração do robô.
+- Aplicada configuração temporária pelo PM2 somente no administrador. A sessão anterior ficou preservada em seu diretório original. Após parada coordenada, identificado pela porta e trava da instância, o processo residual foi encerrado e o robô subiu com perfil separado, no DATA_DIR. QR disponível para vinculação pelo operador. Remover a fixação somente após homologar novamente a página atual.
+- Impacto operacional restrito ao administrador. Mestre, comercial e local sem alterações. Cadastros, configurações, bancos, backups e sessões dos demais perfis preservados. Sem alteração de scripts, migração ou novo deploy. Validação inicial sem envio real; autenticação e comandos comercial e de gestão em aparelho real ficam para depois da vinculação.
+- Vinculação concluída pelo operador. Endpoint de saúde confirmou WhatsApp conectado na 1.4.30 e PM2 salvou o perfil novo e o cache temporário. A sessão antiga permanece preservada. Teste em aparelho real confirmou resposta do menu comercial e do comando de gestão às 08:11 (horário de Brasília). O operador confirmou que o indicador “digitando…” apareceu antes da resposta.
+
+
+## Persistência do perfil recuperado do WhatsApp — versão 1.4.31
+
+- Em 28/11/2026 a tarefa de início recriou o PM2 sem os parâmetros temporários do perfil recuperado e o robô voltou a pedir QR. O WhatsApp pode ler perfil e versão de recuperação em arquivo privado no DATA_DIR, preservando a configuração após recriação do processo. O ambiente explícito mantém precedência.
+- Correção compartilhada para administrador, comercial e local quando configurados; Painel Mestre sem efeito funcional. Sem migração, com bancos, cadastros, backups e sessões preservados. A instalação afetada exige configurar o arquivo privado com o perfil já vinculado, antes do deploy. O cache deve continuar disponível e só deve ser removido após homologação da versão atual do WhatsApp Web.
+- Validação: 264 testes internos e 26 de navegador com Node 20, instalação limpa e ZIP de teste conferido. Verificação isolada confirmou precedência do ambiente e rejeição de caminho externo. Reconexão em produção pendente.
