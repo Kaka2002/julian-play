@@ -314,6 +314,19 @@ test('WhatsApp usa Web atual por padrão, permite cache explícito e não repete
     assert.match(whatsapp, /webVersionCache:\s*\{/);
     assert.match(whatsapp, /strict:\s*true/);
     const vm = require('node:vm');
+    const configuracao = whatsapp.slice(whatsapp.indexOf('const DATA_DIR ='), whatsapp.indexOf('const TAKEOVER_ATIVO ='));
+    const perfilRecuperado = '.wwebjs_auth-recuperado';
+    const usarVersaoAtual = vm.runInNewContext(configuracao + '; [AUTH_DATA_PATH, WEB_VERSION_CACHE_ATIVO];', {
+        process: { env: { DATA_DIR: 'dados' } },
+        __dirname,
+        path,
+        fs: {
+            readFileSync: () => JSON.stringify({ perfil: perfilRecuperado, usarVersaoAtual: true, versaoWeb: '2.3000.1' }),
+            existsSync: () => true
+        }
+    });
+    assert.equal(usarVersaoAtual[0], path.join('dados', perfilRecuperado));
+    assert.equal(usarVersaoAtual[1], false);
     const politica = whatsapp.slice(whatsapp.indexOf('const WEB_VERSION_PIN ='), whatsapp.indexOf('const TAKEOVER_ATIVO ='));
     for (const [env, recuperacao, esperado] of [
         [{}, {}, false],

@@ -27,8 +27,9 @@ function lerRecuperacaoWhatsApp() {
     try {
         const arquivo = path.join(DATA_DIR, '.wwebjs_auth-recuperacao.json');
         const dados = JSON.parse(fs.readFileSync(arquivo, 'utf8').replace(/^\uFEFF/, ''));
-        if (typeof dados?.perfil !== 'string' || typeof dados.versaoWeb !== 'string'
-            || !/^\.wwebjs_auth-[a-z0-9-]+$/i.test(dados.perfil) || !/^\d+(?:\.\d+)+$/.test(dados.versaoWeb)) return {};
+        if (typeof dados?.perfil !== 'string' || !/^\.wwebjs_auth-[a-z0-9-]+$/i.test(dados.perfil)) return {};
+        if (dados.usarVersaoAtual === true) return { perfil: dados.perfil, versaoWeb: '' };
+        if (typeof dados.versaoWeb !== 'string' || !/^\d+(?:\.\d+)+$/.test(dados.versaoWeb)) return {};
         return dados;
     } catch (erro) {
         if (erro.code !== 'ENOENT') console.warn('Configuração local de recuperação do WhatsApp inválida.');
