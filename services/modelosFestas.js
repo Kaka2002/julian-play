@@ -2,7 +2,7 @@ module.exports = {
     natal: {
         titulo: 'Feliz Natal',
         mensagens: {
-            'Carinhosa': '🎄 *Feliz Natal, {{nome}}!*\n\nQue sua casa se encha de carinho, boas conversas e momentos gostosos ao lado de quem você ama. Boas festas para você e sua família! ✨\n\nCom carinho,\n*Equipe Julian Play*',
+            'Carinhosa': '🎄 *Feliz Natal, {{nome}}!*\n\nNeste Natal, queremos agradecer, de coração, pela sua confiança e pela amizade que construímos ao longo do ano. É muito bom ter você com a gente!\n\nQue aí na sua casa tenha abraço demorado, risada à mesa e tempo para aproveitar a companhia de quem você ama. Desejamos um Natal cheio de paz e carinho para você e toda a sua família. ✨\n\nCom carinho e gratidão,\n*Equipe Julian Play*',
             'Gratidão': '✨ *Feliz Natal, {{nome}}!*\n\nObrigado pela confiança e por estar com a gente ao longo deste ano. Que seu Natal seja tranquilo, com mesa cheia de afeto e tempo de sobra para quem importa. 🎄\n\nUm abraço da *Julian Play*!',
             'Leve e divertida': '🍿 *Feliz Natal, {{nome}}!*\n\nQue seu Natal tenha risadas, comida boa e aquele filme que todo mundo jura que já cansou de ver, mas ninguém deixa de assistir. Boas festas para você e sua família! 🎄\n\n*Equipe Julian Play*'
         },

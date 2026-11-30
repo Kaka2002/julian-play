@@ -2643,3 +2643,9 @@ pm ci normalmente.
 - Os disparos passam pela fila proativa, com digitação, janela de campanha, lotes, limites, consentimento e reserva persistente por modelo e telefone. O histórico aparece em Campanhas. Um envio reservado ou incerto não é repetido automaticamente. Após interrupção, uma nova solicitação só considera quem ainda não foi reservado para aquele modelo.
 - Disponível no painel administrador. Painel Mestre, provisionamento comercial e instalação local de clientes não recebem a opção. Sem migração, sem alteração de sessões, cadastros ou integração Lume. Após atualizar, escolha o tema, a arte e o público. Nenhum disparo é agendado pela atualização.
 - Validação em cópia isolada com Node 20.20.2: 265 testes internos e 27 de navegador aprovados. Pacote de teste sem assinatura e ZIP externo gerados e conferidos, com quatro artes. Envio real em aparelho, publicação e deploy pendentes.
+
+## Prévia dos cartões festivos — versão 1.4.34
+
+- No painel administrador, os dois modelos festivos simulam o cartão com a imagem, a legenda, os negritos e o nome do cliente selecionado. Campanha e seleção vazia usam o nome de exemplo Ana. A prévia atualiza no navegador e não faz solicitações de envio. A sugestão Carinhosa de Natal ganhou novo texto.
+- Sem migração ou mudança no envio, no Lume, nos dados ou na sessão do WhatsApp. Outros perfis permanecem sem o recurso. Após atualizar, basta abrir um modelo festivo. Validação sem envio real.
+- Node 20.20.2 em cópia isolada: 265 testes internos e 27 de navegador aprovados. Pacote de teste e ZIP externo validados.

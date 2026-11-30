@@ -10976,7 +10976,7 @@ router.get('/modelos/festas/:tema', async (req, res) => {
         ativo: 'modelos',
         mensagem: req.query.mensagem || '',
         conteudo: `<section class="page-title"><h1>${modelo.titulo}</h1></section>
-        <section class="panel" style="padding:20px"><form method="post" class="fields"
+        <section class="panel" style="padding:20px"><form id="form-cartao-festivo" method="post" class="fields"
             onsubmit="return confirm('Confirmar envio pelo WhatsApp para o público selecionado?');">
             <label class="full">Escolha o texto<select aria-label="Escolha o texto" onchange="this.form.elements.texto.value=this.value">
                 ${Object.entries(modelo.mensagens).map(([tom, texto]) => `<option value="${escapar(texto).replaceAll('\n', '&#10;')}">${tom}</option>`).join('')}
@@ -10992,10 +10992,46 @@ router.get('/modelos/festas/:tema', async (req, res) => {
                 <option value="todos">Todos os clientes elegíveis (campanha)</option>
                 ${clientes.map(cliente => `<option value="${cliente.id}">${escapar(cliente.nome)}</option>`).join('')}
             </select></label>
+            <section class="full" aria-labelledby="titulo-previa-cartao">
+                <h2 id="titulo-previa-cartao">Prévia no WhatsApp</h2>
+                <p class="subtitle">Simulação do cartão. Para campanha, a prévia usa um nome de exemplo.</p>
+                <div style="background:#102820;border-radius:14px;padding:14px">
+                    <div style="background:#d9fdd3;color:#172c24;border-radius:12px;padding:6px;max-width:340px;margin-left:auto">
+                        <img id="previa-cartao-imagem" alt="" style="width:100%;display:block;border-radius:8px">
+                        <div id="previa-cartao-texto" style="padding:8px;white-space:pre-wrap;overflow-wrap:anywhere"></div>
+                    </div>
+                </div>
+            </section>
             <div class="full actions"><button class="button" type="submit">Enviar pelo WhatsApp</button>
                 <a class="button secondary" href="/modelos">Voltar a Modelos</a>
                 <a class="button secondary" href="/campanhas">Ver histórico</a></div>
-        </form></section>`
+        </form></section>
+        <script>(() => {
+            const form = document.getElementById('form-cartao-festivo');
+            const imagem = document.getElementById('previa-cartao-imagem');
+            const legenda = document.getElementById('previa-cartao-texto');
+            function atualizarPrevia() {
+                const arte = form.querySelector('input[name="imagem"]:checked').closest('label').querySelector('img');
+                imagem.src = arte.src;
+                imagem.alt = arte.alt;
+                const publico = form.elements.publico;
+                const nome = publico.value && publico.value !== 'todos' ? publico.selectedOptions[0].text : 'Ana';
+                const texto = form.elements.texto.value.replaceAll('{{nome}}', () => nome);
+                legenda.replaceChildren();
+                texto.split(/(\\*[^*\\n]+\\*)/).forEach((parte, indice) => {
+                    if (indice % 2 === 0) {
+                        legenda.append(parte);
+                    } else {
+                        const destaque = document.createElement('strong');
+                        destaque.textContent = parte.slice(1, -1);
+                        legenda.append(destaque);
+                    }
+                });
+            }
+            form.addEventListener('input', atualizarPrevia);
+            form.addEventListener('change', atualizarPrevia);
+            atualizarPrevia();
+        })();</script>`
     });
 });
 

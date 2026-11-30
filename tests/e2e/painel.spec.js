@@ -6,7 +6,7 @@ test('Modelos abre cartões festivos e permite escolher a arte e o público', as
         await page.goto('/modelos');
         await page.getByRole('link', { name: titulo, exact: true }).click();
         await expect(page.getByRole('heading', { name: titulo, exact: true })).toBeVisible();
-        const artes = page.locator('img[src^="/assets/festas/"]');
+        const artes = page.locator('fieldset img[src^="/assets/festas/"]');
         await expect(artes).toHaveCount(2);
         for (const arte of await artes.all()) {
             await expect.poll(() => arte.evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
@@ -19,6 +19,12 @@ test('Modelos abre cartões festivos e permite escolher a arte e o público', as
         await expect(escolha.locator('option')).toHaveCount(3);
         await escolha.selectOption({ label: 'Leve e divertida' });
         await expect(page.getByLabel('Mensagem', { exact: true })).toHaveValue(/\n\n.*(?:filme|créditos finais)/s);
+        const previa = page.getByRole('region', { name: 'Prévia no WhatsApp' });
+        await expect(previa.getByRole('img')).toHaveAttribute('src', await artes.nth(1).evaluate(img => img.src));
+        await expect(previa.locator('strong').first()).toContainText('Ana');
+        await page.getByLabel('Mensagem', { exact: true }).fill('Teste *{{nome}}* <b>texto literal</b>');
+        await expect(previa.locator('strong')).toHaveText('Ana');
+        await expect(previa).toContainText('<b>texto literal</b>');
     }
 });
 

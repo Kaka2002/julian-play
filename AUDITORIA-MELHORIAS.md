@@ -1107,3 +1107,8 @@ eady ao PM2 assim que o servidor HTTP inicia, antes da inicialização do WhatsA
 
 - Dois modelos no painel administrador com artes alternativas, envio individual ou campanha. Usa histórico, fila proativa e restrições de campanha. Limites podem deixar parte do público para outro dia. Envios incertos exigem conferência manual.
 - Sem migração ou alteração funcional nos perfis comerciais, locais ou Mestre. Validação integral Node 20 aprovada (265 testes internos e 27 de navegador). Pacote isolado sem assinatura, com quatro artes, e ZIP conferidos. Publicação pendente.
+
+## Implementado — Prévia dos cartões festivos (1.4.34)
+
+- Prévia local de arte e legenda, com o nome selecionado ou um exemplo para campanha. Visual aproximado do WhatsApp. Texto Carinhosa de Natal revisado. Sem chamadas de envio na prévia, migração ou alteração dos demais perfis.
+- Node 20: 265 testes internos e 27 de navegador aprovados. Pacote e ZIP externo de teste conferidos.
