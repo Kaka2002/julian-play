@@ -2649,3 +2649,9 @@ pm ci normalmente.
 - No painel administrador, os dois modelos festivos simulam o cartão com a imagem, a legenda, os negritos e o nome do cliente selecionado. Campanha e seleção vazia usam o nome de exemplo Ana. A prévia atualiza no navegador e não faz solicitações de envio. A sugestão Carinhosa de Natal ganhou novo texto.
 - Sem migração ou mudança no envio, no Lume, nos dados ou na sessão do WhatsApp. Outros perfis permanecem sem o recurso. Após atualizar, basta abrir um modelo festivo. Validação sem envio real.
 - Node 20.20.2 em cópia isolada: 265 testes internos e 27 de navegador aprovados. Pacote de teste e ZIP externo validados.
+
+## Mensagem Carinhosa de Ano Novo — versão 1.4.35
+
+- Texto da opção Carinhosa do cartão de Ano Novo revisado para agradecer amizade e confiança em 2026 e desejar um bom 2027. A prévia existente reflete a legenda com o nome escolhido ou o exemplo Ana.
+- Alteração exclusiva do painel administrador. Mestre, comercial e instalação local seguem com o comportamento anterior. Sem migração ou alterações de banco, sessão, backups, configurações, Lume ou fila. Após deploy, basta abrir o modelo de Ano Novo. Validação sem envio real.
+- Validação em cópia isolada com Node 20.20.2: 265 testes internos e 27 de navegador aprovados. Pacote e ZIP externo de teste conferidos.

@@ -1,6 +1,6 @@
 {
   "name": "julian-play",
-  "version": "1.4.34",
+  "version": "1.4.35",
   "main": "bot.js",
   "scripts": {
     "start": "node supervisor.js",

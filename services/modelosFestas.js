@@ -11,7 +11,7 @@ module.exports = {
     reveillon: {
         titulo: 'Feliz Ano Novo',
         mensagens: {
-            'Carinhosa': '✨ *Feliz Ano Novo, {{nome}}!*\n\nNos despedimos de 2026 com gratidão por ter você com a gente. Que 2027 chegue com saúde, bons recomeços e muitos motivos para comemorar. 🎆\n\nUm abraço da *Julian Play*!',
+            'Carinhosa': '✨ *Feliz Ano Novo, {{nome}}!*\n\nAo nos despedirmos de 2026, queremos agradecer, de coração, pela sua amizade e pela confiança que você depositou na Julian Play. Foi muito bom ter você com a gente neste ano!\n\nQue 2027 traga saúde, paz e muitas coisas boas para você e sua família. Que sobrem motivos para sorrir, tempo para estar com quem você ama e coragem para tirar do papel aquele sonho guardado. 🎆\n\nReceba nosso abraço e o carinho de toda a equipe. Que seja um ano lindo para vocês!\n\nCom carinho e gratidão,\n*Equipe Julian Play*',
             'Gratidão': '🎆 *Feliz Ano Novo, {{nome}}!*\n\nObrigado por escolher a Julian Play em 2026. Foi bom ter você com a gente! Recebemos 2027 desejando paz, saúde e tempo para aproveitar as pequenas alegrias do dia a dia.\n\nCom carinho,\n*Equipe Julian Play*',
             'Leve e divertida': '🥂 *Feliz Ano Novo, {{nome}}!*\n\n2026 chegou aos créditos finais! Que 2027 estreie com saúde, boas companhias e muita história boa para contar. Uma ótima virada para você e sua família! 🎬\n\n*Equipe Julian Play*'
         },
