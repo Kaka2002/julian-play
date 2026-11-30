@@ -1,5 +1,27 @@
 const { test, expect } = require('@playwright/test');
 
+test('Modelos abre cartões festivos e permite escolher a arte e o público', async ({ page }) => {
+    await autenticar(page);
+    for (const titulo of ['Feliz Natal', 'Feliz Ano Novo']) {
+        await page.goto('/modelos');
+        await page.getByRole('link', { name: titulo, exact: true }).click();
+        await expect(page.getByRole('heading', { name: titulo, exact: true })).toBeVisible();
+        const artes = page.locator('img[src^="/assets/festas/"]');
+        await expect(artes).toHaveCount(2);
+        for (const arte of await artes.all()) {
+            await expect.poll(() => arte.evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
+        }
+        await page.getByRole('radio').nth(1).check();
+        await expect(page.getByRole('radio').nth(1)).toBeChecked();
+        await page.getByLabel('Destinatários').selectOption('todos');
+        await expect(page.getByLabel('Mensagem', { exact: true })).toHaveValue(new RegExp(titulo));
+        const escolha = page.getByLabel('Escolha o texto');
+        await expect(escolha.locator('option')).toHaveCount(3);
+        await escolha.selectOption({ label: 'Leve e divertida' });
+        await expect(page.getByLabel('Mensagem', { exact: true })).toHaveValue(/\n\n.*(?:filme|créditos finais)/s);
+    }
+});
+
 test('campanha exige validade e mostra o prazo salvo no modelo',async({page})=>{
     await autenticar(page);await page.goto('/modelos');
     const card=page.locator('.model-card').filter({has:page.getByRole('heading',{name:'Amizade que vale presente',exact:true})});

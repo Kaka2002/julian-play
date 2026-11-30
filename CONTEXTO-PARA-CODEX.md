@@ -2636,3 +2636,10 @@ pm ci normalmente.
 - O arquivo privado de recuperação no DATA_DIR aceita usarVersaoAtual=true, preservando o perfil vinculado e usando o WhatsApp Web atual sem cache fixo. Arquivos antigos com versão fixa e as variáveis explícitas de ambiente continuam compatíveis.
 - Afeta administrador, comercial e local quando configurados. Mestre sem mudança funcional. Preserva sessões, cadastros, configurações, bancos e backups. Sem migração. A opção precisa estar gravada na instalação afetada antes da próxima inicialização.
 - Validação: 264 testes internos, 26 de navegador e instalação limpa aprovados com Node 20. ZIP de teste conferido. Preferência privada gravada sem reiniciar o piloto; reconexão após deploy e reinicialização ainda a verificar.
+
+## Modelos de fim de ano — versão 1.4.33
+
+- Em Modelos, o painel de clientes administrador oferece Feliz Natal e Feliz Ano Novo (virada de 2026 para 2027), com três sugestões editáveis, nome do cliente e duas artes Julian Play por tema. O operador escolhe um cliente elegível ou todos e confirma o envio.
+- Os disparos passam pela fila proativa, com digitação, janela de campanha, lotes, limites, consentimento e reserva persistente por modelo e telefone. O histórico aparece em Campanhas. Um envio reservado ou incerto não é repetido automaticamente. Após interrupção, uma nova solicitação só considera quem ainda não foi reservado para aquele modelo.
+- Disponível no painel administrador. Painel Mestre, provisionamento comercial e instalação local de clientes não recebem a opção. Sem migração, sem alteração de sessões, cadastros ou integração Lume. Após atualizar, escolha o tema, a arte e o público. Nenhum disparo é agendado pela atualização.
+- Validação em cópia isolada com Node 20.20.2: 265 testes internos e 27 de navegador aprovados. Pacote de teste sem assinatura e ZIP externo gerados e conferidos, com quatro artes. Envio real em aparelho, publicação e deploy pendentes.

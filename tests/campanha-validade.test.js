@@ -40,6 +40,24 @@ test('mesmo celular tem envio unico persistente por edicao inclusive concorrenci
  await assert.rejects(val.enviarUnico(c.id,'5511999990001',async()=>{throw new Error('envio incerto');}),/incerto/);await assert.rejects(val.enviarUnico(c.id,'5511999990001',enviar),/reservado/);assert.equal(enviados,1);
  const m=(await modelos.listarModelos()).find(x=>x.chave===c.chave);await modelos.salvarModelo({...m,ativo:'0'});const nova=await ativar();await val.enviarUnico(nova.id,'5511999990000',enviar);assert.equal(enviados,2);
 `));
+test('campanhas festivas reservam cada telefone uma vez por modelo e respeitam limites compartilhados', () => isolado(`
+    const svcCampanha = require('./services/campanhasService');
+    const natal = await svcCampanha.criarCampanha({ modeloChave: 'festas_natal_2026' });
+    const repeticao = await svcCampanha.criarCampanha({ modeloChave: 'festas_natal_2026' });
+    const anoNovo = await svcCampanha.criarCampanha({ modeloChave: 'festas_reveillon_2026' });
+    const desde = new Date(Date.now() - 60000).toISOString();
+    const reservar = (campanha, id, telefone, limiteDia = 10, limiteSemana = 1) =>
+        svcCampanha.reservarEnvioFestas(campanha.id, campanha.modeloChave, { id, nome: 'Fictício' },
+            telefone, desde, desde, limiteDia, limiteSemana);
+    const telefone = '5511990000001';
+    const ids = await Promise.all([reservar(natal, 1, telefone), reservar(repeticao, 2, telefone)]);
+    assert.equal(ids.filter(Boolean).length, 1);
+    await svcCampanha.atualizarItemCampanha(ids.find(Boolean), { status: 'incerto' });
+    assert.equal(await reservar(natal, 1, telefone), null);
+    assert.equal(await reservar(anoNovo, 1, telefone), null);
+    assert.equal(await reservar(anoNovo, 3, '5511990000003', 1), null);
+    assert.ok(await reservar(anoNovo, 3, '5511990000003'));
+`));
 test('migracao preserva saldos e vinculos legados e remove telefone reservado na anonimizacao',async()=>{
     const sqlite=require('sqlite3');const db=new sqlite.Database(':memory:');const exec=s=>new Promise((ok,no)=>db.exec(s,e=>e?no(e):ok()));const all=s=>new Promise((ok,no)=>db.all(s,(e,r)=>e?no(e):ok(r)));
     try{

@@ -1102,3 +1102,8 @@ eady ao PM2 assim que o servidor HTTP inicia, antes da inicialização do WhatsA
 - O arquivo privado de recuperação no DATA_DIR aceita usarVersaoAtual=true, preservando o perfil vinculado e usando o WhatsApp Web atual sem cache fixo. Arquivos antigos com versão fixa e as variáveis explícitas de ambiente continuam compatíveis.
 - Afeta administrador, comercial e local quando configurados. Mestre sem mudança funcional. Preserva sessões, cadastros, configurações, bancos e backups. Sem migração. A opção precisa estar gravada na instalação afetada antes da próxima inicialização.
 - Validação: 264 testes internos, 26 de navegador e instalação limpa aprovados com Node 20. ZIP de teste conferido. Preferência privada gravada sem reiniciar o piloto; reconexão após deploy e reinicialização ainda a verificar.
+
+## Implementado — Modelos de fim de ano (1.4.33)
+
+- Dois modelos no painel administrador com artes alternativas, envio individual ou campanha. Usa histórico, fila proativa e restrições de campanha. Limites podem deixar parte do público para outro dia. Envios incertos exigem conferência manual.
+- Sem migração ou alteração funcional nos perfis comerciais, locais ou Mestre. Validação integral Node 20 aprovada (265 testes internos e 27 de navegador). Pacote isolado sem assinatura, com quatro artes, e ZIP conferidos. Publicação pendente.

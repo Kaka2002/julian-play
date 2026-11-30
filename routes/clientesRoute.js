@@ -142,8 +142,10 @@ const {
     listarItensCampanhaPorStatus,
     contarItensCampanhaPorStatus,
     contarEnviosClienteDesde,
-    buscarCampanhaRetomavel
+    buscarCampanhaRetomavel,
+    reservarEnvioFestas
 } = require('../services/campanhasService');
+const modelosFestas = require('../services/modelosFestas');
 const menuRenovacao = require('../menus/renovacao');
 const { agoraSaoPauloInput, formatarDataHoraBrasil, partesDataHora } = require('../utils/dataHora');
 const {
@@ -4958,6 +4960,7 @@ async function enviarImagemWhatsAppComFallback(client, telefone, arquivoImagem, 
                         }
 
                         if(opcoes.campanhaEdicaoId)await require('../services/campanhaValidadeService').exigirCampanhaAtiva(opcoes.campanhaEdicaoId);
+                        await opcoes.validarAntesDeEnviar?.();
                         return client.sendMessage(destino, media, {
                             caption: legenda,
                             linkPreview: false,
@@ -4968,7 +4971,7 @@ async function enviarImagemWhatsAppComFallback(client, telefone, arquivoImagem, 
                     {
                         ...(opcoes.fila || {}),
                         proativo: true,
-                        persistencia: opcoes.campanhaEdicaoId ? null : {
+                        persistencia: opcoes.campanhaEdicaoId || opcoes.validarAntesDeEnviar ? null : {
                             tipo: 'midia',
                             destino,
                             midia: { mimetype: media.mimetype, data: media.data, filename: media.filename },
@@ -5005,6 +5008,7 @@ async function enviarImagemWhatsAppComFallback(client, telefone, arquivoImagem, 
                 ack: envio.ack
             };
         } catch (err) {
+            if (opcoes.validarAntesDeEnviar) throw err;
             ultimoErro = err;
             console.warn(`[clientes] ${descricao} falhou para ${destino}: ${err.message}`);
         }
@@ -10952,10 +10956,127 @@ router.get('/modelos', async (req, res) => {
 
     await renderizar(res, {
         titulo: 'Modelos',
-        conteudo: telaModelos({ modelos, config }),
+        conteudo: (instalacaoAdministrador() ? `<section class="panel" style="padding:20px;margin-bottom:16px">
+            <h2>Mensagens de fim de ano</h2>
+            <div class="actions">${Object.entries(modelosFestas).map(([chave, modelo]) =>
+                `<a class="button secondary" href="/modelos/festas/${chave}">${modelo.titulo}</a>`).join('')}</div>
+        </section>` : '') + telaModelos({ modelos, config }),
         mensagem,
         ativo: 'modelos'
     });
+});
+
+router.get('/modelos/festas/:tema', async (req, res) => {
+    if (!instalacaoAdministrador()) return res.sendStatus(403);
+    const modelo = Object.hasOwn(modelosFestas, req.params.tema) && modelosFestas[req.params.tema];
+    if (!modelo) return res.sendStatus(404);
+    const clientes = await listarClientesAtivosComerciais();
+    await renderizar(res, {
+        titulo: modelo.titulo,
+        ativo: 'modelos',
+        mensagem: req.query.mensagem || '',
+        conteudo: `<section class="page-title"><h1>${modelo.titulo}</h1></section>
+        <section class="panel" style="padding:20px"><form method="post" class="fields"
+            onsubmit="return confirm('Confirmar envio pelo WhatsApp para o público selecionado?');">
+            <label class="full">Escolha o texto<select aria-label="Escolha o texto" onchange="this.form.elements.texto.value=this.value">
+                ${Object.entries(modelo.mensagens).map(([tom, texto]) => `<option value="${escapar(texto).replaceAll('\n', '&#10;')}">${tom}</option>`).join('')}
+            </select></label>
+            <label class="full">Mensagem<textarea name="texto" aria-label="Mensagem" required maxlength="900" rows="8">${escapar(Object.values(modelo.mensagens)[0])}</textarea></label>
+            <fieldset class="full"><legend>Escolha a imagem</legend>
+                <div style="display:flex;flex-wrap:wrap;gap:18px">${Object.entries(modelo.imagens).map(([arquivo, descricao], indice) =>
+                    `<label style="display:block;max-width:210px"><img src="/assets/festas/${arquivo}" alt="${descricao}" style="width:100%;border-radius:10px">
+                    <input type="radio" name="imagem" value="${arquivo}" ${indice === 0 ? 'checked' : ''} required> ${descricao}</label>`).join('')}</div>
+            </fieldset>
+            <label class="full">Destinatários<select name="publico" required>
+                <option value="">Escolha os destinatários</option>
+                <option value="todos">Todos os clientes elegíveis (campanha)</option>
+                ${clientes.map(cliente => `<option value="${cliente.id}">${escapar(cliente.nome)}</option>`).join('')}
+            </select></label>
+            <div class="full actions"><button class="button" type="submit">Enviar pelo WhatsApp</button>
+                <a class="button secondary" href="/modelos">Voltar a Modelos</a>
+                <a class="button secondary" href="/campanhas">Ver histórico</a></div>
+        </form></section>`
+    });
+});
+
+router.post('/modelos/festas/:tema', async (req, res) => {
+    if (!instalacaoAdministrador()) return res.sendStatus(403);
+    const { tema } = req.params;
+    const modelo = Object.hasOwn(modelosFestas, tema) && modelosFestas[tema];
+    if (!modelo) return res.sendStatus(404);
+    const voltar = mensagem => res.redirect(`/modelos/festas/${tema}?mensagem=${encodeURIComponent(mensagem)}`);
+    const { imagem, publico } = req.body;
+    const texto = typeof req.body.texto === 'string' ? req.body.texto.trim() : '';
+    if (typeof imagem !== 'string' || !Object.hasOwn(modelo.imagens, imagem) || !texto || texto.length > 900) {
+        return voltar('Confira a imagem e a mensagem.');
+    }
+    const clientes = (await listarClientesAtivosComerciais()).filter(cliente => publico === 'todos' || String(cliente.id) === publico);
+    const client = getClient();
+    const config = await obterConfiguracoes();
+    if (!clientes.length) return voltar('Nenhum cliente elegível para envio.');
+    if (!client || !getStatusWhatsApp().conectado) return voltar('WhatsApp desconectado.');
+    if (!campanhaDentroHorario(config)) return voltar(mensagemCampanhaForaHorario(config));
+    const arquivo = path.join(__dirname, '..', 'assets', 'festas', imagem);
+    if (!fs.existsSync(arquivo)) return voltar('Imagem indisponível.');
+    const chave = `festas_${tema}_2026`;
+    const campanha = await criarCampanha({
+        nome: modelo.titulo, modeloChave: chave, publico: publico === 'todos' ? 'Clientes elegíveis' : 'Individual',
+        imagem, status: 'em_andamento', total: clientes.length
+    });
+    const executar = async () => {
+        const resumo = { enviados: 0, ignorados: 0, erros: 0 };
+        const validarHorario = () => {
+            if (!getStatusWhatsApp().conectado || !campanhaDentroHorario(config)) {
+                throw new Error('Campanha interrompida por desconexão ou fim da janela de envio.');
+            }
+        };
+        for (const cliente of clientes) {
+            validarHorario();
+            const telefone = require('../services/campanhaValidadeService').telefoneCampanha(normalizarTelefoneClienteWhatsApp(cliente));
+            const agora = Date.now();
+            const itemId = telefone && await reservarEnvioFestas(campanha.id, chave, cliente, telefone,
+                new Date(`${agoraSaoPauloInput().slice(0, 10)}T00:00:00-03:00`).toISOString(),
+                new Date(agora - 7 * 86400000).toISOString(),
+                Math.max(1, Number(config.campanhaLimiteDiario) || 100),
+                Math.max(1, Number(config.campanhaLimiteSemanalCliente) || 1));
+            if (!itemId) {
+                resumo.ignorados++;
+                continue;
+            }
+            try {
+                const envio = await enviarImagemWhatsAppComFallback(client, telefone, arquivo,
+                    texto.replaceAll('{{nome}}', () => cliente.nome), modelo.titulo, {
+                        simularDigitacao: true,
+                        fila: { intervaloMinimoSegundos: 2, intervaloMaximoSegundos: 5 },
+                        validarAntesDeEnviar: async () => {
+                            validarHorario();
+                            const atual = await buscarClientePorId(cliente.id);
+                            if (!atual || Number(atual.whatsappMarketingConsentimento) !== 1 || atual.whatsappOptOutEm ||
+                                atual.status !== 'ativo' || clienteEhTeste(atual) ||
+                                require('../services/campanhaValidadeService').telefoneCampanha(normalizarTelefoneClienteWhatsApp(atual)) !== telefone) {
+                                throw new Error('Cadastro não autorizado para a campanha.');
+                            }
+                        }
+                    });
+                if (envio.semConfirmacao || envio.duplicadoIgnorado) throw new Error('Envio sem confirmação.');
+                await atualizarItemCampanha(itemId, { status: 'enviado', destino: envio.destino, enviadoEm: new Date().toISOString(), motivo: '' });
+                resumo.enviados++;
+            } catch {
+                await atualizarItemCampanha(itemId, { status: 'incerto', motivo: 'Envio sem confirmação. Confira a conversa antes de qualquer reenvio.' });
+                resumo.erros++;
+            }
+            await atualizarCampanha(campanha.id, resumo);
+            if ((resumo.enviados + resumo.erros) % CAMPANHA_AMIZADE_LOTE_TAMANHO === 0 && cliente !== clientes.at(-1)) {
+                await new Promise(resolve => setTimeout(resolve, intervaloAleatorioMs(
+                    CAMPANHA_AMIZADE_INTERVALO_LOTES_MIN_MS, CAMPANHA_AMIZADE_INTERVALO_LOTES_MAX_MS)));
+            }
+        }
+        await atualizarCampanha(campanha.id, { ...resumo, status: 'concluida', finalizadaEm: new Date().toISOString() });
+    };
+    executar().catch(() => atualizarCampanha(campanha.id, {
+        status: 'interrompida', mensagem: 'Envio interrompido. Consulte os itens antes de iniciar novamente.'
+    })).catch(err => console.error('Falha ao atualizar campanha de fim de ano:', err.message));
+    return voltar('Campanha registrada. Acompanhe o resultado em Campanhas.');
 });
 
 router.get('/modelos/novo', async (req, res) => {

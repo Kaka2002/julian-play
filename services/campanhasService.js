@@ -159,6 +159,28 @@ async function atualizarItemCampanha(id, dados = {}) {
     return id;
 }
 
+async function reservarEnvioFestas(campanhaId, chave, cliente, telefone, desdeDia, desdeSemana, limiteDia, limiteSemana) {
+    const reserva = await executar(`
+        INSERT INTO campanha_itens (campanhaId, clienteId, clienteNome, telefone, status, motivo)
+        SELECT ?, ?, ?, ?, 'reservado', 'Envio ainda não confirmado'
+        WHERE NOT EXISTS (
+            SELECT 1 FROM campanha_itens i JOIN campanhas c ON c.id = i.campanhaId
+            WHERE c.modeloChave = ? AND (i.telefone = ? OR i.clienteId = ?)
+        ) AND (
+            SELECT COUNT(*) FROM campanha_itens
+            WHERE status IN ('enviado', 'reservado', 'incerto')
+              AND (enviadoEm >= ? OR atualizadoEm >= datetime(?))
+        ) < ? AND (
+            SELECT COUNT(*) FROM campanha_itens
+            WHERE (telefone = ? OR clienteId = ?) AND status IN ('enviado', 'reservado', 'incerto')
+              AND (enviadoEm >= ? OR atualizadoEm >= datetime(?))
+        ) < ?`, [
+        campanhaId, cliente.id, cliente.nome, telefone, chave, telefone, cliente.id,
+        desdeDia, desdeDia, limiteDia, telefone, cliente.id, desdeSemana, desdeSemana, limiteSemana
+    ]);
+    return reserva.changes ? reserva.id : null;
+}
+
 function buscarCampanha(id) {
     return buscarUm('SELECT * FROM campanhas WHERE id = ?', [id]);
 }
@@ -341,6 +363,7 @@ async function buscarCampanhaRetomavel(id = null) {
 }
 
 module.exports = {
+    reservarEnvioFestas,
     criarCampanha,
     atualizarCampanha,
     registrarItemCampanha,
