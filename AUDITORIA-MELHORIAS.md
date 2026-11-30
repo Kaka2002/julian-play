@@ -1113,6 +1113,11 @@ eady ao PM2 assim que o servidor HTTP inicia, antes da inicialização do WhatsA
 - Prévia local de arte e legenda, com o nome selecionado ou um exemplo para campanha. Visual aproximado do WhatsApp. Texto Carinhosa de Natal revisado. Sem chamadas de envio na prévia, migração ou alteração dos demais perfis.
 - Node 20: 265 testes internos e 27 de navegador aprovados. Pacote e ZIP externo de teste conferidos.
 
+## Implementado — Agendamento de cartões festivos (1.4.36)
+
+- Agenda persistente com cancelamento e execução pelo fluxo existente de campanha. Disponível apenas no painel administrador. Expiração no mesmo dia e interrupção sem reenvio automático. Testes com envio simulado.
+- Node 20: 266 testes internos e 27 de navegador aprovados. Pacote e ZIP externo de teste conferidos.
+
 ## Implementado — Mensagem Carinhosa de Ano Novo (1.4.35)
 
 - Legenda de Ano Novo revisada no painel administrador. Prévia e confirmação manual existentes. Sem migração ou alteração dos demais perfis. Nenhum envio real na validação.

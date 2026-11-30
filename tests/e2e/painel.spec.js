@@ -25,6 +25,13 @@ test('Modelos abre cartões festivos e permite escolher a arte e o público', as
         await page.getByLabel('Mensagem', { exact: true }).fill('Teste *{{nome}}* <b>texto literal</b>');
         await expect(previa.locator('strong')).toHaveText('Ana');
         await expect(previa).toContainText('<b>texto literal</b>');
+        await page.getByLabel('Data e horário', { exact: true }).fill('2099-12-28T10:00');
+        page.once('dialog', dialog => dialog.accept());
+        await page.getByRole('button', { name: 'Agendar cartão', exact: true }).click();
+        await expect(page.getByText('Cartão agendado. Acompanhe abaixo.')).toBeVisible();
+        await expect(page.getByText('28/12/2099 10:00', { exact: true })).toBeVisible();
+        await page.getByRole('button', { name: 'Cancelar agendamento' }).click();
+        await expect(page.getByText('Agendamento cancelado.', { exact: true })).toBeVisible();
     }
 });
 

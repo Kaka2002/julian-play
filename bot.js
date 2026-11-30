@@ -296,6 +296,7 @@ const server = app.listen(PORT, async () => {
         iniciarWhatsApp();
         agendarSupervisaoInicialWhatsApp();
         iniciarAgendadorRenovacao({ getClient, getStatusWhatsApp });
+        clientesRoute.iniciarAgendadorFestivo().catch(err => console.error('Falha ao iniciar agendamentos festivos:', err.message));
         iniciarMonitoramentoComercial({
             getClient,
             getStatusWhatsApp,

@@ -28,7 +28,8 @@ const migrations = [
     require('./022-status-aviso-bonus'),
     require('./023-assinaturas-responsavel'),
     require('./024-comprovantes-pagamentos'),
-    require('./025-validade-campanhas')
+    require('./025-validade-campanhas'),
+    require('./026-agendamentos-festivos')
 ];
 
 function run(db, sql, params = []) {

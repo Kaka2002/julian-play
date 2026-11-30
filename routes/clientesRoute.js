@@ -146,6 +146,7 @@ const {
     reservarEnvioFestas
 } = require('../services/campanhasService');
 const modelosFestas = require('../services/modelosFestas');
+const agendamentosFestivos = require('../services/agendamentosFestivos');
 const menuRenovacao = require('../menus/renovacao');
 const { agoraSaoPauloInput, formatarDataHoraBrasil, partesDataHora } = require('../utils/dataHora');
 const {
@@ -10968,16 +10969,24 @@ router.get('/modelos', async (req, res) => {
 
 router.get('/modelos/festas/:tema', async (req, res) => {
     if (!instalacaoAdministrador()) return res.sendStatus(403);
-    const modelo = Object.hasOwn(modelosFestas, req.params.tema) && modelosFestas[req.params.tema];
+    const { tema } = req.params;
+    const modelo = Object.hasOwn(modelosFestas, tema) && modelosFestas[tema];
     if (!modelo) return res.sendStatus(404);
-    const clientes = await listarClientesAtivosComerciais();
+    const [clientes, agendamentos, config] = await Promise.all([
+        listarClientesAtivosComerciais(), agendamentosFestivos.listarPorTema(tema), obterConfiguracoes()
+    ]);
+    const situacoes = {
+        agendado: 'Agendado', executando: 'Em andamento', cancelado: 'Cancelado', expirado: 'Expirado',
+        interrompido: 'Interrompido. Consulte Campanhas antes de tentar de novo.',
+        processado: 'Processado. Confira o resultado da campanha.', sem_envio: 'Sem destinatários elegíveis'
+    };
     await renderizar(res, {
         titulo: modelo.titulo,
         ativo: 'modelos',
         mensagem: req.query.mensagem || '',
         conteudo: `<section class="page-title"><h1>${modelo.titulo}</h1></section>
         <section class="panel" style="padding:20px"><form id="form-cartao-festivo" method="post" class="fields"
-            onsubmit="return confirm('Confirmar envio pelo WhatsApp para o público selecionado?');">
+            onsubmit="return confirm(event.submitter?.value === 'agendar' ? 'Salvar o agendamento para a data e o horário escolhidos?' : 'Confirmar envio pelo WhatsApp para o público selecionado?');">
             <label class="full">Escolha o texto<select aria-label="Escolha o texto" onchange="this.form.elements.texto.value=this.value">
                 ${Object.entries(modelo.mensagens).map(([tom, texto]) => `<option value="${escapar(texto).replaceAll('\n', '&#10;')}">${tom}</option>`).join('')}
             </select></label>
@@ -11002,10 +11011,30 @@ router.get('/modelos/festas/:tema', async (req, res) => {
                     </div>
                 </div>
             </section>
+            <fieldset class="full">
+                <legend>Agendar cartão</legend>
+                <p class="subtitle">Horário de Brasília. A janela de campanhas é ${escapar(textoJanelaCampanha(config))}.
+                    Se o computador ou o WhatsApp estiver indisponível, o painel pode iniciar mais tarde no mesmo dia, dentro da janela permitida.</p>
+                <label for="horario-cartao-festivo">Data e horário</label>
+                <input type="datetime-local" id="horario-cartao-festivo" name="previstoEm">
+                <button class="button secondary" type="submit" name="acao" value="agendar"
+                    formaction="/modelos/festas/${tema}/agendar">Agendar cartão</button>
+            </fieldset>
             <div class="full actions"><button class="button" type="submit">Enviar pelo WhatsApp</button>
                 <a class="button secondary" href="/modelos">Voltar a Modelos</a>
                 <a class="button secondary" href="/campanhas">Ver histórico</a></div>
         </form></section>
+        <section class="panel" style="padding:20px;margin-top:16px">
+            <h2>Agendamentos deste cartão</h2>
+            ${agendamentos.length ? agendamentos.map(item => `<div class="actions" style="margin:8px 0">
+                <strong>${formatarDataHoraBrasil(item.previstoEm, { anoCompleto: true })}</strong>
+                <span>${item.publico === 'todos' ? 'Todos os elegíveis' : escapar(item.nome || 'Cliente')}</span>
+                <span>${escapar(situacoes[item.status] || item.status)}</span>
+                ${item.status === 'agendado' ? `<form method="post" action="/modelos/festas/${tema}/agendar/${item.id}/cancelar">
+                    <button class="button secondary" type="submit">Cancelar agendamento</button></form>` : ''}
+                ${item.campanhaId ? `<a href="/campanhas?id=${item.campanhaId}">Ver resultado</a>` : ''}
+            </div>`).join('') : '<p class="subtitle">Nenhum cartão agendado.</p>'}
+        </section>
         <script>(() => {
             const form = document.getElementById('form-cartao-festivo');
             const imagem = document.getElementById('previa-cartao-imagem');
@@ -11035,25 +11064,65 @@ router.get('/modelos/festas/:tema', async (req, res) => {
     });
 });
 
-router.post('/modelos/festas/:tema', async (req, res) => {
+function dadosCartaoFestivo(tema, { imagem, publico, texto }) {
+    const modelo = Object.hasOwn(modelosFestas, tema) && modelosFestas[tema];
+    if (!modelo) return null;
+    texto = typeof texto === 'string' ? texto.trim() : '';
+    if (typeof imagem !== 'string' || !Object.hasOwn(modelo.imagens, imagem) || !texto || texto.length > 900) {
+        return null;
+    }
+    if (publico !== 'todos' && !(typeof publico === 'string' && /^[1-9][0-9]*$/.test(publico) && Number.isSafeInteger(Number(publico)))) return null;
+    return { tema, modelo, imagem, publico, texto };
+}
+
+function voltarCartaoFestivo(res, tema, mensagem) {
+    return res.redirect(`/modelos/festas/${encodeURIComponent(tema)}?mensagem=${encodeURIComponent(mensagem)}`);
+}
+
+router.post('/modelos/festas/:tema/agendar', async (req, res) => {
     if (!instalacaoAdministrador()) return res.sendStatus(403);
     const { tema } = req.params;
-    const modelo = Object.hasOwn(modelosFestas, tema) && modelosFestas[tema];
-    if (!modelo) return res.sendStatus(404);
-    const voltar = mensagem => res.redirect(`/modelos/festas/${tema}?mensagem=${encodeURIComponent(mensagem)}`);
-    const { imagem, publico } = req.body;
-    const texto = typeof req.body.texto === 'string' ? req.body.texto.trim() : '';
-    if (typeof imagem !== 'string' || !Object.hasOwn(modelo.imagens, imagem) || !texto || texto.length > 900) {
-        return voltar('Confira a imagem e a mensagem.');
+    const dados = dadosCartaoFestivo(tema, req.body);
+    const voltar = mensagem => voltarCartaoFestivo(res, tema, mensagem);
+    if (!dados) return voltar('Confira a mensagem, a imagem e os destinatários.');
+    const entrada = req.body.previstoEm;
+    if (typeof entrada !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(entrada)) return voltar('Escolha a data e o horário.');
+    const previsto = new Date(`${entrada}:00-03:00`);
+    const dataLocal = new Date(`${entrada}:00Z`);
+    if (!Number.isFinite(previsto.getTime()) || !Number.isFinite(dataLocal.getTime()) ||
+        dataLocal.toISOString().slice(0, 16) !== entrada || previsto.getTime() <= Date.now()) {
+        return voltar('Escolha uma data e horário futuros válidos.');
     }
+    const config = await obterConfiguracoes();
+    if (!campanhaDentroHorario(config, previsto)) return voltar(`Escolha um horário de campanha ${textoJanelaCampanha(config)}.`);
+    const todos = dados.publico === 'todos';
+    if (!todos && !(await listarClientesAtivosComerciais()).some(cliente => String(cliente.id) === dados.publico)) {
+        return voltar('O cliente escolhido não está elegível para campanhas.');
+    }
+    const expiraEm = new Date(new Date(`${entrada.slice(0, 10)}T00:00:00-03:00`).getTime() + 86400000).toISOString();
+    const salvo = await agendamentosFestivos.salvar({
+        ...dados, publico: todos ? 'todos' : 'individual', clienteId: todos ? null : Number(dados.publico),
+        previstoEm: previsto.toISOString(), expiraEm
+    });
+    return voltar(salvo ? 'Cartão agendado. Acompanhe abaixo.' : 'Já existe um cartão agendado para esse público e horário.');
+});
+
+router.post('/modelos/festas/:tema/agendar/:id/cancelar', async (req, res) => {
+    if (!instalacaoAdministrador()) return res.sendStatus(403);
+    if (!Object.hasOwn(modelosFestas, req.params.tema)) return res.sendStatus(404);
+    const cancelado = await agendamentosFestivos.cancelar(req.params.id, req.params.tema);
+    return voltarCartaoFestivo(res, req.params.tema, cancelado ? 'Agendamento cancelado.' : 'O agendamento não está mais pendente.');
+});
+
+async function prepararEnvioCartaoFestivo({ tema, modelo, imagem, publico, texto }) {
     const clientes = (await listarClientesAtivosComerciais()).filter(cliente => publico === 'todos' || String(cliente.id) === publico);
     const client = getClient();
     const config = await obterConfiguracoes();
-    if (!clientes.length) return voltar('Nenhum cliente elegível para envio.');
-    if (!client || !getStatusWhatsApp().conectado) return voltar('WhatsApp desconectado.');
-    if (!campanhaDentroHorario(config)) return voltar(mensagemCampanhaForaHorario(config));
+    if (!clientes.length) return { aviso: 'Nenhum cliente elegível para envio.' };
+    if (!client || !getStatusWhatsApp().conectado) return { aviso: 'WhatsApp desconectado.' };
+    if (!campanhaDentroHorario(config)) return { aviso: mensagemCampanhaForaHorario(config) };
     const arquivo = path.join(__dirname, '..', 'assets', 'festas', imagem);
-    if (!fs.existsSync(arquivo)) return voltar('Imagem indisponível.');
+    if (!fs.existsSync(arquivo)) return { aviso: 'Imagem indisponível.' };
     const chave = `festas_${tema}_2026`;
     const campanha = await criarCampanha({
         nome: modelo.titulo, modeloChave: chave, publico: publico === 'todos' ? 'Clientes elegíveis' : 'Individual',
@@ -11109,11 +11178,61 @@ router.post('/modelos/festas/:tema', async (req, res) => {
         }
         await atualizarCampanha(campanha.id, { ...resumo, status: 'concluida', finalizadaEm: new Date().toISOString() });
     };
-    executar().catch(() => atualizarCampanha(campanha.id, {
-        status: 'interrompida', mensagem: 'Envio interrompido. Consulte os itens antes de iniciar novamente.'
-    })).catch(err => console.error('Falha ao atualizar campanha de fim de ano:', err.message));
-    return voltar('Campanha registrada. Acompanhe o resultado em Campanhas.');
+    return { id: campanha.id, executar: () => executar().catch(async erro => {
+        await atualizarCampanha(campanha.id, {
+            status: 'interrompida', mensagem: 'Envio interrompido. Consulte os itens antes de iniciar novamente.'
+        });
+        throw erro;
+    }) };
+}
+
+router.post('/modelos/festas/:tema', async (req, res) => {
+    if (!instalacaoAdministrador()) return res.sendStatus(403);
+    const { tema } = req.params;
+    const dados = dadosCartaoFestivo(tema, req.body);
+    if (!dados) return voltarCartaoFestivo(res, tema, 'Confira a mensagem, a imagem e os destinatários.');
+    const campanha = await prepararEnvioCartaoFestivo(dados);
+    if (!campanha.executar) return voltarCartaoFestivo(res, tema, campanha.aviso);
+    campanha.executar().catch(err => console.error('Falha na campanha de fim de ano:', err.message));
+    return voltarCartaoFestivo(res, tema, 'Campanha registrada. Acompanhe o resultado em Campanhas.');
 });
+
+router.iniciarAgendadorFestivo = async () => {
+    if (!instalacaoAdministrador()) return;
+    await agendamentosFestivos.registrarInterrupcao();
+    let executando = false;
+    const verificar = async () => {
+        if (executando) return;
+        executando = true;
+        try {
+            await agendamentosFestivos.processar({
+                disponivel: async () => {
+                    if (!getStatusWhatsApp().conectado || !getClient()) return false;
+                    const config = await obterConfiguracoes();
+                    return campanhaDentroHorario(config) &&
+                        String(config.roboEnviarMensagensPainelAtivo ?? '1') === '1' &&
+                        String(config.whatsappProtecaoAtiva ?? '0') !== '1';
+                },
+                enviar: async registro => {
+                    const dados = dadosCartaoFestivo(registro.tema, {
+                        ...registro, publico: registro.publico === 'todos' ? 'todos' : String(registro.clienteId)
+                    });
+                    if (!dados) return null;
+                    const campanha = await prepararEnvioCartaoFestivo(dados);
+                    if (!campanha.executar) return null;
+                    await campanha.executar();
+                    return campanha.id;
+                }
+            });
+        } catch (err) {
+            console.error('Falha no agendador de cartões festivos:', err.message);
+        } finally {
+            executando = false;
+        }
+    };
+    setInterval(verificar, 15000).unref();
+    verificar();
+};
 
 router.get('/modelos/novo', async (req, res) => {
     await renderizar(res, {

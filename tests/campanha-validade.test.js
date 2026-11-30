@@ -40,6 +40,34 @@ test('mesmo celular tem envio unico persistente por edicao inclusive concorrenci
  await assert.rejects(val.enviarUnico(c.id,'5511999990001',async()=>{throw new Error('envio incerto');}),/incerto/);await assert.rejects(val.enviarUnico(c.id,'5511999990001',enviar),/reservado/);assert.equal(enviados,1);
  const m=(await modelos.listarModelos()).find(x=>x.chave===c.chave);await modelos.salvarModelo({...m,ativo:'0'});const nova=await ativar();await val.enviarUnico(nova.id,'5511999990000',enviar);assert.equal(enviados,2);
 `));
+test('agendamento festivo só executa no prazo, preserva a seleção e não repete envios incertos', () => isolado(`
+    const agenda = require('./services/agendamentosFestivos');
+    const job = { tema: 'natal', publico: 'individual', clienteId: 1, imagem: 'natal-treno.jpg',
+        texto: 'Feliz Natal, {{nome}}!', previstoEm: '2099-12-25T13:00:00.000Z', expiraEm: '2099-12-26T03:00:00.000Z' };
+    const agora = new Date(job.previstoEm);
+    const disponivel = async () => true;
+    assert.equal(await agenda.salvar(job), true);
+    assert.equal(await agenda.salvar(job), false);
+    const naoEnviar = async () => assert.fail('Não deveria enviar');
+    await agenda.processar({ agora: new Date('2099-12-25T12:59:00Z'), disponivel, enviar: naoEnviar });
+    await agenda.processar({ agora, disponivel: async () => false, enviar: naoEnviar });
+    assert.equal((await agenda.listarPorTema('natal'))[0].status, 'agendado');
+    let chamadas = 0;
+    const enviar = async registro => {
+        chamadas++;
+        assert.equal(registro.texto, job.texto);
+        assert.equal(registro.clienteId, 1);
+        throw new Error('Resultado incerto');
+    };
+    await Promise.all([agenda.processar({ agora, disponivel, enviar }), agenda.processar({ agora, disponivel, enviar })]);
+    await agenda.processar({ agora, disponivel, enviar: naoEnviar });
+    assert.equal(chamadas, 1);
+    assert.equal((await agenda.listarPorTema('natal'))[0].status, 'interrompido');
+    await agenda.salvar({ ...job, publico: 'todos', clienteId: null });
+    await agenda.processar({ agora: new Date(job.expiraEm), disponivel, enviar: naoEnviar });
+    assert.ok((await agenda.listarPorTema('natal')).some(item => item.status === 'expirado'));
+`));
+
 test('campanhas festivas reservam cada telefone uma vez por modelo e respeitam limites compartilhados', () => isolado(`
     const svcCampanha = require('./services/campanhasService');
     const natal = await svcCampanha.criarCampanha({ modeloChave: 'festas_natal_2026' });

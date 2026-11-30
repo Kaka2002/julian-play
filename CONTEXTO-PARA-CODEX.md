@@ -2655,3 +2655,10 @@ pm ci normalmente.
 - Texto da opção Carinhosa do cartão de Ano Novo revisado para agradecer amizade e confiança em 2026 e desejar um bom 2027. A prévia existente reflete a legenda com o nome escolhido ou o exemplo Ana.
 - Alteração exclusiva do painel administrador. Mestre, comercial e instalação local seguem com o comportamento anterior. Sem migração ou alterações de banco, sessão, backups, configurações, Lume ou fila. Após deploy, basta abrir o modelo de Ano Novo. Validação sem envio real.
 - Validação em cópia isolada com Node 20.20.2: 265 testes internos e 27 de navegador aprovados. Pacote e ZIP externo de teste conferidos.
+
+## Agendamento de cartões festivos — versão 1.4.36
+
+- Em Feliz Natal e Feliz Ano Novo, o administrador pode gravar e cancelar agendamentos com data e hora de Brasília, legenda, arte e público individual ou todos os elegíveis. Legenda e arte são fixadas ao salvar. A seleção de clientes e autorização são verificadas no envio. Mantém limites, janela e reserva por telefone do fluxo de campanha.
+- Agendamentos aguardam conexão e disponibilidade dos envios dentro da janela permitida, no mesmo dia. Expiram à meia-noite de Brasília. Se o processo parar durante o envio, o agendamento fica interrompido e exige consulta ao histórico antes de nova tentativa. Nenhum envio incerto é retomado automaticamente.
+- Migração aditiva 026 cria somente a agenda no banco de cada instalação. Dados, backups, Lume e sessões preservados. Painéis comercial e local não oferecem a opção. Mestre sem mudança funcional. Após a atualização, somente o operador pode criar um agendamento. Nenhum cartão agendado ou enviado em produção pela entrega.
+- Validação em cópia isolada com Node 20.20.2: 266 testes internos e 27 de navegador aprovados. Pacote e ZIP externo de teste conferidos.
