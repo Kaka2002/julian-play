@@ -18,11 +18,13 @@ test('central consolida pendencias reais, prioriza riscos e respeita filtros', (
         const painel=await run("INSERT INTO paineis(nome) VALUES('Painel teste')");
         await run("INSERT INTO renovacoes_painel_fila(protocolo,cobrancaId,pagamentoId,clienteId,painelId,status,erro) VALUES('ren-1',?,?,?,?, 'falha','API indisponivel')",[cobranca,pagamento,vencido,painel]);
         await run("INSERT INTO mensagens_saida_fila(protocolo,tipo,destino,payloadProtegido,status,erro) VALUES('msg-1','texto','5511900000001','protegido','incerto','Sem confirmacao')");
+        await run("INSERT INTO mensagens_saida_fila(protocolo,tipo,destino,payloadProtegido,status,erro) VALUES('msg-2','texto','5511900000002','protegido','falhou','Falha antiga sem acao pendente')");
         await run("INSERT INTO campanhas(nome,status,erros,mensagem) VALUES('Campanha teste','pausada',1,'Pausada por erro')");
         const svc=require('./services/pendenciasOperacionaisService');
         const todos=await svc.listarPendenciasOperacionais({}, {agora:new Date('2026-09-07T12:00:00-03:00'),operacional:{whatsapp:{conectado:false},sistema:{backupRecente:false}}});
         const financeiro=await svc.listarPendenciasOperacionais({area:'financeiro'}, {agora:new Date('2026-09-07T12:00:00-03:00'),operacional:{whatsapp:{conectado:true},sistema:{backupRecente:true}}});
-        process.stdout.write(JSON.stringify({total:todos.resumo.total,criticas:todos.resumo.critica,primeira:todos.itens[0].prioridade,tipos:todos.itens.map(x=>x.tipo),financeiro:financeiro.itens.map(x=>x.tipo)}));
+        const mensagens=todos.itens.filter(x=>x.tipo==='mensagem');
+        process.stdout.write(JSON.stringify({total:todos.resumo.total,criticas:todos.resumo.critica,primeira:todos.itens[0].prioridade,tipos:todos.itens.map(x=>x.tipo),financeiro:financeiro.itens.map(x=>x.tipo),mensagens:mensagens.map(x=>x.titulo)}));
         process.exit(0);
     })().catch(e=>{console.error(e);process.exit(1)})`, { env: { DISABLE_WHATSAPP: '1' } });
     try {
@@ -30,6 +32,7 @@ test('central consolida pendencias reais, prioriza riscos e respeita filtros', (
         assert.equal(dados.total, 10);
         assert.ok(dados.criticas >= 5);
         assert.equal(dados.primeira, 'critica');
+        assert.deepEqual(dados.mensagens, ['Envio com resultado incerto']);
         for (const tipo of ['cliente_vencido','cliente_vencendo','atendimento','lead','cobranca','mensagem','renovacao_painel','campanha','whatsapp_desconectado','backup_atrasado']) assert.ok(dados.tipos.includes(tipo), tipo);
         assert.deepEqual(dados.financeiro, ['cobranca']);
     } finally { removerAmbiente(resultado.ambiente); }

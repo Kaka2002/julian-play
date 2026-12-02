@@ -209,7 +209,7 @@ async function listarPendenciasOperacionais(filtros = {}, opcoes = {}) {
         buscarTodos(`SELECT a.*,c.nome clienteNome FROM cliente_atendimentos a JOIN clientes c ON c.id=a.clienteId WHERE a.status IN ('aberto','em_andamento')`),
         buscarTodos(`SELECT * FROM leads WHERE status NOT IN ('ganho','perdido')`),
         buscarTodos(`SELECT c.*,cl.nome clienteNome FROM cobrancas_pix c JOIN clientes cl ON cl.id=c.clienteId ORDER BY c.id DESC LIMIT 500`),
-        buscarTodos(`SELECT id,status,destino,descricao,erro,atualizadoEm FROM mensagens_saida_fila WHERE status IN ('incerto','falhou') ORDER BY id DESC LIMIT 200`),
+        buscarTodos(`SELECT id,status,destino,descricao,erro,atualizadoEm FROM mensagens_saida_fila WHERE status='incerto' ORDER BY id DESC LIMIT 200`),
         buscarTodos(`SELECT r.*,c.nome clienteNome,p.nome painelNome FROM renovacoes_painel_fila r JOIN clientes c ON c.id=r.clienteId JOIN paineis p ON p.id=r.painelId WHERE r.status='falha' ORDER BY r.id DESC LIMIT 200`),
         buscarTodos(`SELECT id,nome,status,erros,mensagem,atualizadoEm FROM campanhas WHERE status='pausada' OR (erros>0 AND status NOT IN ('cancelada','concluida')) ORDER BY id DESC LIMIT 100`),
         listarDivergenciasFinanceiras(),

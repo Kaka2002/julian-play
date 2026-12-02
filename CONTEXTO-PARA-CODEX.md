@@ -1,3 +1,10 @@
+## Central de Pendências sem falhas comuns de envio — versão 1.4.38
+
+- A Central de Pendências deixa de listar mensagens da fila com status `falhou`. Envios `incertos` continuam visíveis para revisão manual, pois pode não ser possível determinar se chegaram ao destinatário.
+- Impacto: Painel Mestre sem alteração; painel administrador, instalações comerciais provisionadas e instalação local deixam de receber esses avisos repetitivos na Central. Integração Lume não alterada.
+- Dados preservados: registros da fila, bancos, configurações, DATA_DIR/DB_PATH, sessões WhatsApp e backups; não há migração, exclusão ou envio de mensagens.
+- Validação: candidato completo em cópia isolada com Node 20.20.2 passou em 266 testes internos e 27 testes de navegador. O pacote interno 1.4.38 e o ZIP externo foram gerados e conferidos (23 entradas); hashes conferidos. Produção segue na 1.4.37; a mudança ainda não foi publicada. Depois do deploy, não há ação manual: falhas `falhou` deixam de aparecer e os registros permanecem no banco.
+
 ## Resposta humanizada e digitação em contatos LID — versão 1.4.26
 
 - Em mensagens recebidas como LID, o atendimento inicia o estado “digitando…” antes de resolver a associação LID/telefone. A associação usa o vínculo real fornecido pelo WhatsApp Web, fica limitada a 5 segundos e é reutilizada durante o processamento da mesma mensagem. O estado de digitação é renovado a cada 20 segundos durante esperas maiores; se o estado não puder iniciar, o robô não simula uma espera silenciosa.
@@ -533,9 +540,10 @@ delas, confirmar o estado real no código e nos testes:
 
 - Em 12/08/2026 foi reforcada a isolacao dos dados no inicio: quando existir
   `.julian-play-install.json`, seu `dataDir`, porta e nome de processo vencem
-  variaveis antigas herdadas pelo PM2. O `start-pm2.ps1` recria os processos
-  registrados depois do `resurrect`, evitando que um painel abra o banco de
-  outra instalacao ou mostre a configuracao inicial indevidamente.
+  variaveis antigas herdadas pelo PM2. O dump salvo pelo deploy registra o
+  `DATA_DIR` isolado; no boot o `start-pm2.ps1` mantem processos ja restaurados
+  e inicia pela configuracao somente os ausentes, evitando iniciar o WhatsApp
+  duas vezes em seguida.
 
 - Nunca copiar a sessão de WhatsApp enquanto o processo correspondente estiver
   em execução.
@@ -1294,8 +1302,9 @@ em uso; os dois enderecos HTTPS respondendo com redirecionamento para login.
   destrutiva de sessao, para ser usada somente quando a recuperacao segura nao
   resolver.
 - A inicializacao pelo Windows continua sendo feita pela tarefa `Julian Play -
-  Iniciar PM2`, que executa `start-pm2.ps1` no boot e recria processos
-  registrados com seu `DATA_DIR` correto. Nunca manter a mesma conta WhatsApp
+  Iniciar PM2`, que executa `start-pm2.ps1` no boot. O script mantem processos
+  que `pm2 resurrect` ja restaurou e so inicia os ausentes pelo ecossistema;
+  nao recicla o administrador/Mestre logo apos restaurar. Nunca manter a mesma conta WhatsApp
   ativa em duas instalacoes ou duas maquinas ao mesmo tempo: isso pode deixar
   uma tela aguardando QR enquanto outra instancia ainda envia mensagens.
 
@@ -2662,3 +2671,9 @@ pm ci normalmente.
 - Agendamentos aguardam conexão e disponibilidade dos envios dentro da janela permitida, no mesmo dia. Expiram à meia-noite de Brasília. Se o processo parar durante o envio, o agendamento fica interrompido e exige consulta ao histórico antes de nova tentativa. Nenhum envio incerto é retomado automaticamente.
 - Migração aditiva 026 cria somente a agenda no banco de cada instalação. Dados, backups, Lume e sessões preservados. Painéis comercial e local não oferecem a opção. Mestre sem mudança funcional. Após a atualização, somente o operador pode criar um agendamento. Nenhum cartão agendado ou enviado em produção pela entrega.
 - Validação em cópia isolada com Node 20.20.2: 266 testes internos e 27 de navegador aprovados. Pacote e ZIP externo de teste conferidos.
+
+## Evita inicialização duplicada do WhatsApp no boot — versão 1.4.37
+
+- Diagnóstico de 01/12/2026: a tarefa de boot executava `pm2 resurrect` e em seguida apagava/recriava administrador e Mestre. O log mostrou o administrador iniciando, recebendo shutdown dois segundos depois e iniciando novamente; no primeiro ciclo houve `LOGOUT` e a sessão foi para `aguardando_qr`. O dump atual do PM2 continha o `DATA_DIR` administrativo correto e o arquivo privado já selecionava o perfil recuperado e a versão atual do WhatsApp Web.
+- `start-pm2.ps1` agora mantém processos online restaurados pelo PM2 e só cria pela configuração processos ausentes. O teste de regressão impede a exclusão/reinicialização automática após `resurrect`. Isso remove a corrida de inicialização observada, sem alegar que um logout remoto futuro seja impossível.
+- Escopo: inicialização Windows do Painel Mestre, painel administrador e instalações comerciais geridas por esse PM2; instalação local do cliente e fluxos do Lume sem mudança. Bancos, arquivos de sessão, configuração, backups e DATA_DIR preservados; sem migração. Após a nova leitura do QR em 01/12, o servidor voltou a mostrar `CONNECTED`. A correção de boot ainda não foi publicada e deve ser confirmada no próximo reinício real. O candidato combinado 1.4.38 passou 266 testes internos e 27 de navegador com Node 20.20.2; pacote interno e ZIP externo (23 entradas) gerados e conferidos. Publicação pendente.

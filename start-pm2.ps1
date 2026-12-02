@@ -32,7 +32,25 @@ if ($LASTEXITCODE -ne 0) {
     throw "PM2 resurrect terminou com codigo $LASTEXITCODE."
 }
 
-function RecriarProcessoPm2ComConfiguracaoRegistrada {
+function TestarProcessoPm2Online {
+    param([Parameter(Mandatory = $true)][string]$Nome)
+
+    $pids = @(& $pm2.Source pid $Nome 2>$null)
+    if ($LASTEXITCODE -ne 0) {
+        return $false
+    }
+
+    foreach ($linha in $pids) {
+        $pidEncontrado = 0
+        if ([int]::TryParse(([string]$linha).Trim(), [ref]$pidEncontrado) -and $pidEncontrado -gt 0) {
+            return $true
+        }
+    }
+
+    return $false
+}
+
+function IniciarProcessoPm2SeNecessario {
     param(
         [Parameter(Mandatory = $true)][string]$Nome,
         [Parameter(Mandatory = $true)][string]$ArquivoEcossistema
@@ -42,9 +60,14 @@ function RecriarProcessoPm2ComConfiguracaoRegistrada {
         throw "Arquivo de configuracao PM2 ausente: $ArquivoEcossistema"
     }
 
-    # O resurrect recupera tambem as variaveis de ambiente antigas. Recriar os
-    # processos registrados evita que DATA_DIR de outra instalacao seja usado.
-    & $pm2.Source delete $Nome 2>$null
+    # O dump salvo pelo deploy ja contem o DATA_DIR isolado de cada processo.
+    # Reiniciar aqui logo apos o resurrect abre o WhatsApp duas vezes no boot e
+    # pode invalidar a sessao local; so recria processos que nao foram restaurados.
+    if (TestarProcessoPm2Online -Nome $Nome) {
+        Write-Host "$Nome ja foi restaurado pelo PM2; mantendo a instancia ativa." -ForegroundColor DarkGray
+        return $false
+    }
+
     & $pm2.Source start $ArquivoEcossistema --only $Nome --update-env
     if ($LASTEXITCODE -ne 0) {
         throw "Nao foi possivel iniciar o processo PM2 $Nome. Codigo $LASTEXITCODE."
@@ -62,7 +85,7 @@ if (Test-Path -LiteralPath $configuracaoInstalacao -PathType Leaf) {
     $nomePainel = ([string]$instalacao.appName).Trim()
 
     if ($nomePainel) {
-        if (RecriarProcessoPm2ComConfiguracaoRegistrada -Nome $nomePainel -ArquivoEcossistema $ecossistemaPainel) {
+        if (IniciarProcessoPm2SeNecessario -Nome $nomePainel -ArquivoEcossistema $ecossistemaPainel) {
             $alterouLista = $true
         }
     }
@@ -78,7 +101,7 @@ if (Test-Path -LiteralPath $configuracaoInstalacao -PathType Leaf) {
                 $nomeMaster = 'julian-master'
             }
 
-            if (RecriarProcessoPm2ComConfiguracaoRegistrada -Nome $nomeMaster -ArquivoEcossistema $ecossistemaMaster) {
+            if (IniciarProcessoPm2SeNecessario -Nome $nomeMaster -ArquivoEcossistema $ecossistemaMaster) {
                 $alterouLista = $true
             }
         }

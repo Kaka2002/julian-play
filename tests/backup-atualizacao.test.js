@@ -221,20 +221,21 @@ test('PM2 aguarda prontidao e encerra processos por mensagem no Windows',()=>{
  assert.match(mestre,/masterDb\.encerrar\(\)/);
 });
 
-test('inicializacao PM2 recupera painel e mestre sem iniciar AMPLAYTV',()=>{
+test('inicializacao PM2 mantém processos restaurados e recupera ausentes sem iniciar AMPLAYTV',()=>{
     const script=fs.readFileSync(path.join(repoRoot,'start-pm2.ps1'),'utf8');
     assert.match(script,/pm2\.Source resurrect/);
     assert.match(script,/\.julian-play-install\.json/);
-    assert.match(script,/RecriarProcessoPm2ComConfiguracaoRegistrada/);
-    assert.match(script,/pm2\.Source delete \$Nome 2>\$null/);
+    assert.match(script,/IniciarProcessoPm2SeNecessario/);
+    assert.match(script,/TestarProcessoPm2Online/);
+    assert.match(script,/ja foi restaurado pelo PM2; mantendo a instancia ativa/);
+    assert.doesNotMatch(script,/pm2\.Source delete \$Nome/);
     assert.match(script,/start \$ArquivoEcossistema --only \$Nome --update-env/);
- assert.match(script,/julian-play-admin/);
- assert.match(script,/\.julian-master-install\.json/);
- assert.match(script,/master\\ecosystem\.config\.js/);
- assert.match(script,/save --force/);
+    assert.match(script,/julian-play-admin/);
+    assert.match(script,/\.julian-master-install\.json/);
+    assert.match(script,/master\\ecosystem\.config\.js/);
+    assert.match(script,/save --force/);
     assert.doesNotMatch(script,/julian-amplaytv/);
 });
-
 test('configuracao registrada vence DATA_DIR herdado pelo PM2',()=>{
  const raiz=fs.mkdtempSync(path.join(os.tmpdir(),'julian-instalacao-runtime-'));
  try{

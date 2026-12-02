@@ -35,6 +35,7 @@ de clientes ou outros segredos.
 - Cada instalacao possui porta, banco, sessao do WhatsApp, processo PM2 e `DATA_DIR` proprios.
 - O perfil e definido principalmente por `LICENSE_ROLE`, `LICENSE_CUSTOMER_NAME` e `JULIAN_PLAY_APP_NAME`.
 - O deploy oficial e executado por `deploy.ps1` no servidor depois de publicar a versao validada na branch `main`.
+- No boot do Windows, `start-pm2.ps1` deve manter cada processo que `pm2 resurrect` restaurar; iniciar pela configuracao somente o que estiver ausente. Nao apagar/reiniciar o administrador ou o Mestre logo apos o `resurrect`, pois duas inicializacoes consecutivas podem disputar a mesma sessao do WhatsApp.
 
 ### Instalacao local no computador do cliente
 

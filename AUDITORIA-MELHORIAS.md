@@ -1,3 +1,15 @@
+## Implementado — Central de Pendências sem falhas comuns de envio — versão 1.4.38
+
+- Status `falhou` da fila de mensagens não gera mais itens “Mensagem com falha” na Central. Itens `incerto` permanecem para revisão manual, evitando esconder envios que talvez tenham sido entregues.
+- Registros antigos permanecem no banco; nenhuma migração ou limpeza de dados. Impacta painel administrador, instalações comerciais no servidor e locais; Painel Mestre sem mudança. Sem alteração na integração Lume.
+- Validação integral em cópia isolada com Node 20.20.2: 266/266 testes internos e 27/27 de navegador aprovados. Pacote interno 1.4.38 gerado, manifesto assinado e hash SHA-256 conferido; ZIP externo com 23 entradas passou pela conferência de hash e exclusão de arquivos privados. Produção continua em 1.4.37; deploy pendente. Nenhuma migração, exclusão ou ação manual em dados é necessária.
+
+## Parcial — evita inicialização duplicada do WhatsApp no boot — versão 1.4.37
+
+- A tarefa do Windows estava restaurando o PM2 e reiniciando imediatamente o administrador e o Mestre. O histórico de 01/12 mostra a instância administrativa iniciando e recebendo shutdown dois segundos depois; no ciclo seguinte o WhatsApp emitiu `LOGOUT`, limpou a autenticação local e passou a aguardar QR. O PM2 dump atual contém o `DATA_DIR` correto; não foi identificada configuração de perfil conflitante.
+- `start-pm2.ps1` mantém instâncias que `pm2 resurrect` restaurou e só inicia as ausentes. O teste de regressão protege contra `delete`/duplo início. Causa provável da corrida local; os registros não provam que ela explica qualquer revogação remota futura. Nenhum processo foi reiniciado durante este diagnóstico. Sem alterações no Lume.
+- Validação integral do candidato 1.4.38 (`npm run test:entrega`) aprovada com 266 testes internos e 27 de navegador; pacote interno assinado e ZIP externo gerados e conferidos. A nova sessão conectou após leitura de QR em 01/12; não houve deploy nem reinício nesta etapa. Atualização de produção pendente e estabilidade deve ser confirmada no próximo boot.
+
 ## Parcial — indicador de digitação e resolução de contatos LID — versão 1.4.26
 
 - Corrigido o caminho de atendimento por LID para começar o estado “digitando…” antes da busca do telefone associado, renovar a indicação durante espera longa e limitar a resolução ao vínculo LID/telefone real do WhatsApp Web. O assistente de gestão reutiliza a associação e não faz consultas reversas demoradas.
