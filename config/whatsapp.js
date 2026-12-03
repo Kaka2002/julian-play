@@ -354,10 +354,16 @@ async function obterTelefoneParaComprovante(message) {
     return telefoneValido(await obterTelefoneClienteMensagem(message));
 }
 
-async function registrarComprovantePixRecebido(message) {
+function legendaIndicaComprovantePix(message) {
+    const legenda = normalizar(obterTextoMensagem(message)).trim();
+    return /\bcomprovante\s+(?:do\s+)?pix\b|\bpix\s+(?:pago|realizado|efetuado)\b|\bpaguei\s+(?:o\s+)?pix\b/.test(legenda)
+        || /^assinatura\s+\d+$/.test(legenda);
+}
+
+async function registrarComprovantePixRecebido(message, mediaRecebida) {
     if (!message?.hasMedia) return { registrado: false, motivo: 'sem_midia' };
     try {
-        const media = await message.downloadMedia();
+        const media = mediaRecebida || await message.downloadMedia();
         const telefoneReal = await obterTelefoneParaComprovante(message);
         const escolha = obterTextoMensagem(message).match(/^\s*assinatura\s+(\d+)\s*$/i);
         const resultado = await registrarComprovanteWhatsapp({
@@ -575,10 +581,25 @@ async function processarMensagemEmFila(message, options = {}) {
         return;
     }
 
+    let mensagemMarcadaComoProcessada = false;
     if (message.hasMedia) {
         if (jaProcessouMensagem(message)) return;
-        await registrarComprovantePixRecebido(message);
-        return;
+        mensagemMarcadaComoProcessada = true;
+        const legendaComprovante = legendaIndicaComprovantePix(message);
+        if (legendaComprovante) {
+            const media = await message.downloadMedia().catch(() => null);
+            if (['image/jpeg', 'image/png', 'application/pdf'].includes(String(media?.mimetype || '').toLowerCase())) {
+                await registrarComprovantePixRecebido(message, media);
+                return;
+            }
+        }
+        // Mídia de suporte não é comprovante por si só. Se houver legenda,
+        // deixa o atendimento normal responder ao texto; mídia sem legenda é ignorada.
+        if (!texto) {
+            if (jaProcessouMensagem(message)) return;
+            console.log(`Mídia sem legenda ignorada: ${obterTelefoneMensagem(message)} tipo=${obterTipoMensagem(message)}`);
+            return;
+        }
     }
 
     if (!texto) {
@@ -586,7 +607,7 @@ async function processarMensagemEmFila(message, options = {}) {
         return;
     }
 
-    if (jaProcessouMensagem(message)) return;
+    if (!mensagemMarcadaComoProcessada && jaProcessouMensagem(message)) return;
 
     const telefone = obterTelefoneMensagem(message);
 

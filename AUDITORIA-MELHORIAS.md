@@ -1,8 +1,15 @@
+## Parcial — impedir cobranças por mídia comum — versão 1.4.39
+
+- Causa confirmada no banco do administrador: a cobrança da Márcia (R$ 35, referência PIX-WA-94FBAF4E577BE3C18982212C, criada 10:44 UTC/07:44 Brasília) guardou exatamente a foto da TV congelada mostrada na conversa. O código anterior registrava toda mídia JPG/PNG/PDF como comprovante, sem conferir legenda; mensagens com mídia também desviavam do atendimento normal.
+- Implementado filtro de legenda explícita `Comprovante PIX`/PIX pago ou escolha `assinatura <id>`; mídia de suporte com texto segue para o atendimento normal e mídia sem legenda não abre pendência. Instruções de pagamento agora pedem a legenda. Sem migração; pagamentos válidos, cadastros, vencimentos, configurações, sessões WhatsApp e integração Lume não são alterados.
+- A cobrança falsa e a nota correspondente foram retiradas após backup verificado do banco e da foto; o evento original foi mantido e a remoção registrada. Backup em `D:\JulianPlayDados\admin\backups\falso-pix-tv-2026-12-03T11-14-26-765Z`.
+- Validação de entrega em cópia isolada com Node 20.20.2: `npm ci`, 267/267 testes internos e 27/27 testes de navegador aprovados. Comprovante local DPAPI de 48 horas criado e validado para reutilização no deploy, evitando repetição de testes. PM2 restaurou as duas instâncias e o painel foi confirmado carregado no navegador na versão 1.4.38; a verificação local de `/ready` dentro do ambiente isolado expirou. Pacote 1.4.39 gerado e manifesto Ed25519 validado, SHA-256 `fa2ae52ef5b51228c1ade14eccfedd5b3230144136f1e68d94d121280c25dfe5`; ZIP externo com 23 entradas validado, SHA-256 `041d623981a053f61cad7b2c7e2318d5292a7ab7628a3619b3dd3cf740d8ffc2`. Commit/push e deploy pendentes; versão 1.4.39 está somente local. Sem mudança no Lume.
+
 ## Implementado — Central de Pendências sem falhas comuns de envio — versão 1.4.38
 
 - Status `falhou` da fila de mensagens não gera mais itens “Mensagem com falha” na Central. Itens `incerto` permanecem para revisão manual, evitando esconder envios que talvez tenham sido entregues.
 - Registros antigos permanecem no banco; nenhuma migração ou limpeza de dados. Impacta painel administrador, instalações comerciais no servidor e locais; Painel Mestre sem mudança. Sem alteração na integração Lume.
-- Validação integral em cópia isolada com Node 20.20.2: 266/266 testes internos e 27/27 de navegador aprovados. Pacote interno 1.4.38 gerado, manifesto assinado e hash SHA-256 conferido; ZIP externo com 23 entradas passou pela conferência de hash e exclusão de arquivos privados. Produção continua em 1.4.37; deploy pendente. Nenhuma migração, exclusão ou ação manual em dados é necessária.
+- Validação integral em cópia isolada com Node 20.20.2: 266/266 testes internos e 27/27 de navegador aprovados. Pacote interno 1.4.38 gerado, manifesto assinado e hash SHA-256 conferido; ZIP externo com 23 entradas passou pela conferência de hash e exclusão de arquivos privados. Produção mostrou a versão 1.4.38 em 02/12/2026. Nenhuma migração ou limpeza de dados é necessária para essa alteração.
 
 ## Parcial — evita inicialização duplicada do WhatsApp no boot — versão 1.4.37
 

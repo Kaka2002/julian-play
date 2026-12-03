@@ -98,5 +98,5 @@ test('PayPal manual funciona sem credenciais Business e exige conferencia',()=>{
     assert.match(config,/paypalEmailManual/);
     assert.match(paypal,/PENDENTE_MANUAL/);
     assert.match(paypal,/email: emailConfigurado/);
-    assert.match(conversa,/envie o comprovante nesta conversa/);
+    assert.match(conversa,/legenda \*Comprovante PIX\*/);
 });

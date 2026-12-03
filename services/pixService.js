@@ -292,7 +292,7 @@ Confira os dados antes de pagar:
 4 - Escaneie a imagem acima
 5 - Confirme o pagamento
 
-✅ Depois do pagamento, envie o comprovante aqui para ativação.
+✅ Depois do pagamento, envie a imagem com a legenda *Comprovante PIX* para ativação. Fotos e vídeos de suporte não serão tratados como pagamento.
 
 🔄 Se quiser trocar para outro plano, digite *planos* para ver as opções.
 
@@ -316,7 +316,7 @@ Confira os dados antes de pagar:
 4 - Escaneie a imagem acima
 5 - Confirme o pagamento
 
-✅ Depois do pagamento, envie o comprovante aqui para renovarmos sua assinatura.
+✅ Depois do pagamento, envie a imagem com a legenda *Comprovante PIX* para renovarmos sua assinatura. Fotos e vídeos de suporte não serão tratados como pagamento.
 
 🔄 Se quiser trocar para outro plano, digite *planos* para ver as opções.
 

@@ -1453,7 +1453,7 @@ Para conferirmos manualmente, envie:
 
 ${menuRenovacao(planos)}
 
-Depois do pagamento, envie o comprovante aqui.`, imagens.renovacao);
+Depois do pagamento, envie a imagem com a legenda *Comprovante PIX* para conferência.`, imagens.renovacao);
         return;
     }
 
@@ -1526,7 +1526,7 @@ ${cobranca.link
     : `No aplicativo ou site do PayPal, escolha *Enviar pagamento* e envie para:\n📧 *${cobranca.email}*`}
 
 ${cobranca.manual
-    ? `⚠️ Após pagar, envie o comprovante nesta conversa. A renovação será liberada depois da conferência.
+    ? `⚠️ Após pagar por PIX, envie a imagem com a legenda *Comprovante PIX*. A renovação será liberada depois da conferência.
 🔖 *Referência:* ${cobranca.referencia}`
     : '✅ A confirmação é automática. Não é necessário enviar comprovante.'}
 

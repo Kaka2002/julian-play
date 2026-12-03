@@ -163,6 +163,23 @@ test('WhatsApp pede assinatura com digitação e resolve LID pelo telefone real,
     assert.deepEqual(eventos,['resolver']);
 });
 
+test('mídia só entra no fluxo PIX com legenda explícita de comprovante', () => {
+    const vm = require('node:vm');
+    const fonte = fs.readFileSync(path.join(repoRoot, 'config/whatsapp.js'), 'utf8');
+    const inicio = fonte.indexOf('function legendaIndicaComprovantePix');
+    const fim = fonte.indexOf('async function registrarComprovantePixRecebido', inicio);
+    const contexto = vm.createContext({
+        normalizar: texto => String(texto || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''),
+        obterTextoMensagem: mensagem => mensagem?.body || ''
+    });
+    vm.runInContext(fonte.slice(inicio, fim), contexto);
+    assert.equal(contexto.legendaIndicaComprovantePix({ body: 'Boa noite, a TV está congelando' }), false);
+    assert.equal(contexto.legendaIndicaComprovantePix({ body: 'Comprovante PIX' }), true);
+    assert.equal(contexto.legendaIndicaComprovantePix({ body: 'Paguei o PIX' }), true);
+    assert.equal(contexto.legendaIndicaComprovantePix({ body: 'assinatura 8' }), true);
+    assert.equal(contexto.legendaIndicaComprovantePix({ body: 'Comprovante da TV congelada' }), false);
+});
+
 test('anonimização, troca de telefone e exclusão removem vínculo e telefone retido', () => {
     const resultado=executarIsolado(`(async()=>{
         const db=require('./database/sqlite');await db.ready;
