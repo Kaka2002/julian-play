@@ -1,10 +1,18 @@
+## Dashboard com três vencimentos por página — versão 1.4.40
+
+- A lista de próximos vencimentos usa sempre três clientes por página, independente da altura da janela; o conteúdo pode exigir rolagem. O botão existente “Voltar ao topo” continua visível em páginas longas após rolar e retorna suavemente ao início.
+- Impacto: painel administrador, comerciais no servidor e instalação local; Painel Mestre sem mudança. Nenhuma alteração a dados, configurações, sessões, backups ou integração Lume. Sem migração ou ação manual.
+- Validação: 
+pm run test:entrega` aprovado em cópia isolada com Node 20.20.2: 267/267 testes internos e 27/27 testes de navegador. Sintaxe e `git diff --check` aprovados. Pacote de instalação compilado; ZIP externo com 23 arquivos conferido, SHA-256 `e423d2ee1c1ec2872488bbbf76cb234751b48e6fe36006740425ee1d7ff4badd`. Publicação em produção pendente.
+
 ## Comprovantes PIX explícitos e mídias de suporte — versão 1.4.39
 
 - Imagens e PDFs só entram no fluxo de comprovante quando acompanhados por legenda que identifica explicitamente comprovante PIX (ou `assinatura <id>` na escolha de contrato ambígua). Fotos e vídeos de suporte não abrem cobrança. Legendas de suporte seguem para o atendimento comercial normal; mídia sem legenda é ignorada.
 - As instruções de pagamento agora pedem a legenda `Comprovante PIX`. O horário técnico do banco permanece em UTC; a data desta cobrança específica foi confirmada no banco como 10:44 UTC, ou 07:44 em Brasília, coincidindo com a mensagem da conversa.
 - Impacto: Painel Mestre sem mudança; administrador, clientes comerciais no servidor e instalação local passam a filtrar comprovantes por intenção explícita. Lume sem alteração. Dados, contratos, vencimentos, pagamentos válidos, configurações, sessões e backups são preservados. Sem migração ou envio automático.
 - A cobrança falsa de R$ 35 identificada pela referência no atendimento foi confirmada visualmente como a foto da TV congelada, recebida às 07:44. A cobrança e a nota automática foram removidas após backup verificado do banco e do anexo; o evento original permanece e foi acrescentada auditoria da limpeza. Backup salvo em `D:\JulianPlayDados\admin\backups\falso-pix-tv-2026-12-03T11-14-26-765Z`.
-- Validação concluída em cópia isolada com Node 20.20.2: `npm ci`, 267/267 testes internos e 27/27 testes de navegador aprovados. Comprovante de validação local protegido por DPAPI gerado, válido por 48 horas para estas fontes e este Node; validado contra a cópia limpa versionada, então o deploy deve reutilizá-lo sem repetir testes. O painel de produção foi confirmado carregado no navegador e o PM2 restaurou `julian-play-admin` e `julian-master` como online; produção segue em 1.4.38. Em verificações a partir do ambiente isolado, `/ready` nas portas locais expirou, sem evidência de que isso represente falha no navegador do usuário. Pacote 1.4.39 gerado, manifesto Ed25519 válido e hash SHA-256 conferido (`fa2ae52ef5b51228c1ade14eccfedd5b3230144136f1e68d94d121280c25dfe5`); ZIP externo com 23 entradas e SHA-256 conferido (`041d623981a053f61cad7b2c7e2318d5292a7ab7628a3619b3dd3cf740d8ffc2`). Nenhum deploy, CI, commit ou push feito ainda; publicação permanece pendente.
+- Validação concluída em cópia isolada com Node 20.20.2: 
+pm ci`, 267/267 testes internos e 27/27 testes de navegador aprovados. Comprovante de validação local protegido por DPAPI gerado, válido por 48 horas para estas fontes e este Node; validado contra a cópia limpa versionada, então o deploy deve reutilizá-lo sem repetir testes. Deploy oficial concluído em 03/12/2026 pelo `deploy.ps1`, commit de código `8efc1695d8df054b26ead6f8ba54d2ac7af72d1a`. Os backups verificados antes da atualização foram `D:\\JulianPlayDados\\admin\\backups\\antes-atualizar-20261203-093821.db`, `D:\\JulianPlayDados\\master\\backups\\master-antes-atualizar-20261203-093821.db` e `D:\\JulianPlayDados\\clientes\\amplaytv\\backups\\antes-atualizar-20261203-093821.db`. Prontidão confirmada para os dois processos e PM2 salvo; Painel administrador confirmado no navegador em 1.4.39. O Painel Mestre foi confirmado logado em 1.4.39; indica WhatsApp conectado e zero PIX pendentes. A instalação separada AMPLAYTV continua offline e com licença vencida; não foi alterada por esta entrega. Nenhuma CI foi acionada e o Lume não foi alterado. Pacote 1.4.39 gerado, manifesto Ed25519 válido e hash SHA-256 conferido (`fa2ae52ef5b51228c1ade14eccfedd5b3230144136f1e68d94d121280c25dfe5`); ZIP externo regenerado após o deploy; SHA-256 conferido (`1e5ceb03b52202493c987e8038c11c76161b7087b1272f7ec8198441c08408e7`).
 
 ## Central de Pendências sem falhas comuns de envio — versão 1.4.38
 
@@ -19,7 +27,8 @@
 - O assistente de gestão recebe a mesma associação validada, sem consultas reversas sem limite. Não usa o identificador interno LID como telefone.
 - Impacto: Painel Mestre sem mudança de fluxo; instalação administradora e clientes comerciais provisionados no servidor usam o fluxo atualizado; instalação local recebe o mesmo código no pacote. Lume continua opt-in e compartilha o sender da instalação administradora; esta alteração não cria outra sessão ou fila.
 - Dados preservados: bancos, configurações, DATA_DIR/DB_PATH, sessões WhatsApp, backups e processos existentes. Sem migração, seed ou alteração de configuração inicial.
-- Validação nesta entrega: `npm run test:entrega` passou com 264/264 testes internos e 26/26 testes de navegador no checkout local; a cópia limpa usada pelo deploy passou 263/263 testes internos, pois duas alterações de Lume preexistentes foram guardadas e não incluídas. Workflow `Validacao do Julian Play` #324 aprovado. Deploy do commit `d0096c0d` concluído na versão 1.4.26; os painéis Mestre e administrador confirmaram `/ready` HTTP 200. O processo verificou backups de banco para administrador, Mestre e AMPLAYTV e recriou o pacote e ZIP externo (23 entradas, SHA-256 conferido). O stash temporário de Lume foi restaurado sem alterações. Falta validar em aparelho real um comando comercial e um comando de gestão; nenhum envio de teste real foi feito nesta entrega.
+- Validação nesta entrega: 
+pm run test:entrega` passou com 264/264 testes internos e 26/26 testes de navegador no checkout local; a cópia limpa usada pelo deploy passou 263/263 testes internos, pois duas alterações de Lume preexistentes foram guardadas e não incluídas. Workflow `Validacao do Julian Play` #324 aprovado. Deploy do commit `d0096c0d` concluído na versão 1.4.26; os painéis Mestre e administrador confirmaram `/ready` HTTP 200. O processo verificou backups de banco para administrador, Mestre e AMPLAYTV e recriou o pacote e ZIP externo (23 entradas, SHA-256 conferido). O stash temporário de Lume foi restaurado sem alterações. Falta validar em aparelho real um comando comercial e um comando de gestão; nenhum envio de teste real foi feito nesta entrega.
 
 ## Confirmações WhatsApp de contratos Lume — versão 1.4.25
 
@@ -183,7 +192,8 @@ prevalecem sobre os marcos históricos abaixo. A produção está no computador
 - O Financeiro possui a página `Financeiro > Despesas`, destinada ao registro de pagamentos efetuados. Cada lançamento guarda descrição, categoria, valor, data, forma de pagamento e observações; pode ser editado e removido do resumo sem apagar o histórico.
 - A página compara, no mês escolhido, a receita efetivamente recebida nos pagamentos válidos, as despesas válidas e o saldo resultante. A receita recorrente permanece uma projeção de contratos ativos e não é usada nesse comparativo de caixa.
 - A migração formal `2026-09-19-012-despesas-financeiras` cria a tabela isolada de despesas e gera o backup pré-migração previsto pelo executor. Afeta o painel administrador, os painéis comerciais no servidor e as instalações locais; o Painel Mestre não usa esse layout. Dados financeiros, clientes, sessões e configurações existentes são preservados.
-- Depois de atualizar, reiniciar somente o processo do painel que atende a instalação para aplicar a migração e abrir `Financeiro > Despesas`. Foram executados `node --check`, a suíte interna, `git diff --check`, a geração do pacote e o teste de pacote limpo.
+- Depois de atualizar, reiniciar somente o processo do painel que atende a instalação para aplicar a migração e abrir `Financeiro > Despesas`. Foram executados 
+ode --check`, a suíte interna, `git diff --check`, a geração do pacote e o teste de pacote limpo.
 
 - O Painel mostra, de forma resumida, a projeção de receita mensal recorrente e a receita efetivamente recebida no mês. A conferência detalhada entre os valores fica centralizada em `Financeiro > Despesas`; o recebimento inclui assinatura de aplicativo quando cobrada e pode conter pagamentos antecipados ou serviços eventuais.
 
@@ -295,7 +305,8 @@ As regras técnicas e de entrega obrigatórias estão em `AGENTS.md`.
   instalações locais; o Painel Mestre não envia cobranças. Bancos,
   configurações PIX, históricos, backups, DATA_DIR e sessões do WhatsApp são
   preservados. Nenhuma sessão do celular precisa ser encerrada.
-- Foram executados `node --check` nos arquivos alterados, suíte interna,
+- Foram executados 
+ode --check` nos arquivos alterados, suíte interna,
   testes de navegação, `git diff --check`, geração do pacote local e workflow
   `Validacao do Julian Play`. Depois do deploy é necessária uma única tentativa
   real e a confirmação de chegada no telefone do cliente; não é necessário
@@ -525,7 +536,8 @@ delas, confirmar o estado real no código e nos testes:
 - melhoria visual da tela de envio manual de modelos;
 - modo de proteção do WhatsApp;
 - Central de Saúde no Painel Mestre;
-- testes automáticos executáveis por `npm.cmd test`;
+- testes automáticos executáveis por 
+pm.cmd test`;
 - reforço de autenticação, sessão, auditoria e proteção de segredos;
 - backups verificáveis com integridade e hash;
 - instalador/atualizador local e botões locais de reiniciar/parar o robô;
@@ -560,7 +572,8 @@ delas, confirmar o estado real no código e nos testes:
   limpezas de disco.
 - O servidor tinha aproximadamente 4,7 a 4,9 GB livres e 4 GB de RAM. Limpar
   somente temporários, logs rotacionados e ZIPs antigos já copiados.
-- Não usar `npm audit fix --force` sem revisão.
+- Não usar 
+pm audit fix --force` sem revisão.
 - Não incluir tokens de túnel ou outras credenciais em commits.
 - Tokens que apareceram em telas ou conversas devem ser rotacionados.
 
@@ -754,7 +767,8 @@ em uso; os dois enderecos HTTPS respondendo com redirecionamento para login.
   no ambiente persistente do processo PM2. A chave nao deve ser gravada no
   Git, banco ou neste documento.
 - Clientes novos nao entram em campanhas sem consentimento explicito no
-  cadastro. As palavras `parar`, `cancelar mensagens` e `nao quero receber`
+  cadastro. As palavras `parar`, `cancelar mensagens` e 
+ao quero receber`
   retiram automaticamente o consentimento e registram nota no cliente.
 - Campanhas possuem limite configuravel de destinatarios, com padrao de 100,
   alem dos lotes e intervalos ja existentes.
@@ -824,8 +838,10 @@ em uso; os dois enderecos HTTPS respondendo com redirecionamento para login.
   Chrome, banco e porta temporarios. `DISABLE_WHATSAPP=1` impede WhatsApp,
   renovacoes e monitoramento somente no processo de teste; a execucao normal
   permanece inalterada.
-- Execute `npm run test:e2e` para a validacao real de navegacao e
-  `npm run test:all` para testes internos e de navegador.
+- Execute 
+pm run test:e2e` para a validacao real de navegacao e
+  
+pm run test:all` para testes internos e de navegador.
 - O `deploy.ps1` preserva em `backups\deploy-recovery` um
   `package-lock.json` legado e nao rastreado antes do primeiro pull que passa
   a versionar esse arquivo. Isso evita bloqueio do Git sem apagar o artefato.
@@ -891,7 +907,8 @@ em uso; os dois enderecos HTTPS respondendo com redirecionamento para login.
   `username` e `USERNAME`.
 - A versao 1.2.8 move a adaptacao do cadastro do administrador no banco mestre
   para `adaptar-cadastro-local.js`. Isso evita que o Windows PowerShell remova
-  aspas do SQL passado anteriormente por `node -e`; a consulta agora usa
+  aspas do SQL passado anteriormente por 
+ode -e`; a consulta agora usa
   parametros e possui teste executavel com SQLite temporario.
 - A versao 1.2.9 torna o checksum das migracoes independente dos finais de
   linha do sistema operacional. Os seis checksums trazidos do servidor foram
@@ -1099,10 +1116,13 @@ em uso; os dois enderecos HTTPS respondendo com redirecionamento para login.
   vazios e precisam ser informados explicitamente; instalacoes existentes nao
   sao alteradas.
 - Publicacao operacional de 04/08/2026: a correcao foi enviada no commit
-  `0b7ebbf`. Durante o reinicio, uma tentativa de `npm ci` deixou `node_modules`
+  `0b7ebbf`. Durante o reinicio, uma tentativa de 
+pm ci` deixou 
+ode_modules`
   incompleto e o Painel Mestre entrou em reinicio continuo por falta do modulo
   `express`, causando 502 temporario. As dependencias foram restauradas com
-  `npm install --omit=dev`; as portas 9000 e 10001 e os enderecos publicos
+  
+pm install --omit=dev`; as portas 9000 e 10001 e os enderecos publicos
   `gestao.julianplay.com.br` e `painel.julianplay.com.br` voltaram a responder
   HTTP 200 e servem o codigo novo. Bancos e sessoes do WhatsApp nao foram
   alterados.
@@ -1110,7 +1130,8 @@ em uso; os dois enderecos HTTPS respondendo com redirecionamento para login.
   testa a release em diretorio temporario, fecha os bancos, cria copias
   verificadas do administrador, Painel Mestre e clientes, troca dependencias
   de forma atomica, exige `/ready` na versao esperada e faz rollback automatico
-  do codigo e de `node_modules` em caso de falha. O PM2 aguarda sinal de
+  do codigo e de 
+ode_modules` em caso de falha. O PM2 aguarda sinal de
   prontidao e encerra HTTP, WhatsApp e SQLite de forma graciosa; somente os
   processos antes online retornam, e AMPLAYTV permanece parada.
 - O monitoramento publico de `painel` e `gestao` fica disponivel para execucao
@@ -1134,7 +1155,8 @@ em uso; os dois enderecos HTTPS respondendo com redirecionamento para login.
   `docs/RECUPERACAO-E-CONTINGENCIA.md`.
 - O runtime SQLite foi atualizado para `sqlite3` 6.0.1. A atualizacao foi
   validada em release isolada com 73 testes unitarios e 7 testes de navegador;
-  `npm audit --omit=dev` passou sem vulnerabilidades conhecidas em 04/08/2026.
+  
+pm audit --omit=dev` passou sem vulnerabilidades conhecidas em 04/08/2026.
 - A versao 1.3.1 corrige a leitura de `pm2 jlist` no Windows PowerShell 5.1.
   O ambiente real continha as chaves validas `username` e `USERNAME`, que o
   `ConvertFrom-Json` considerava duplicadas. Um normalizador Node agora devolve
@@ -1145,11 +1167,13 @@ em uso; os dois enderecos HTTPS respondendo com redirecionamento para login.
 - Tentativa operacional de publicar 1.3.1 em 04/08/2026: a release isolada e
   seus testes passaram, os processos administrador e mestre foram fechados e
   os tres bancos foram copiados com verificacao. A troca de dependencias nao
-  ocorreu porque a saida de `npm test` escapou pelo pipeline de
+  ocorreu porque a saida de 
+pm test` escapou pelo pipeline de
   `PrepararRelease` e transformou o caminho temporario em uma colecao com
   valores vazios. O rollback religou `julian-play-admin` e `julian-master`,
   ambos prontos em 1.3.1 nas portas 10001 e 9000; `julian-play-cliente`
-  permaneceu independente na porta 10000. O `node_modules` ativo nao foi
+  permaneceu independente na porta 10000. O 
+ode_modules` ativo nao foi
   trocado e ainda usa `sqlite3` 5.1.7.
 - A versao 1.3.2 impede saida de comandos no pipeline, extrai e valida
   explicitamente a unica pasta temporaria autorizada antes de parar producao e
@@ -1163,7 +1187,8 @@ em uso; os dois enderecos HTTPS respondendo com redirecionamento para login.
   e esperou mais 120 segundos sem informar progresso. Administrador e Mestre
   terminaram online e prontos em 1.3.2 nas portas 10001 e 9000; a instalacao
   independente `julian-play-cliente` continuou intocada na porta 10000. O
-  rollback restaurou o `node_modules` anterior, ainda com `sqlite3` 5.1.7.
+  rollback restaurou o 
+ode_modules` anterior, ainda com `sqlite3` 5.1.7.
 - A versao 1.3.3 normaliza `MASTER_PORT` como a porta de saude do Painel
   Mestre, recusa parar a producao se algum processo online administrado nao
   tiver porta identificada e mostra o progresso da prontidao a cada 15
@@ -1284,7 +1309,8 @@ em uso; os dois enderecos HTTPS respondendo com redirecionamento para login.
   ainda estiver liberando o arquivo apos a parada. Isso evita tentar copiar
   um banco SQLite ainda aberto por outro painel no arranjo consolidado do
   drive D. O atualizador tambem confere a porta exclusiva da instalacao:
-  se um `node.exe` estiver atendendo nela sem o status `online` no PM2, o
+  se um 
+ode.exe` estiver atendendo nela sem o status `online` no PM2, o
   atualizador primeiro solicita `pm2 stop` para desativar o autorestart;
   somente se a porta continuar ocupada confere e encerra o Node. O processo e
   recriado pelo PM2 ao fim. O rollback do caso anterior foi confirmado pelo
@@ -1503,7 +1529,9 @@ em uso; os dois enderecos HTTPS respondendo com redirecionamento para login.
   e paginação configurável iniciando em 6 registros na versão 1.3.14.
 - Toda melhoria concluída deve continuar usando a sequência: atualizar versão
   quando aplicável; atualizar este contexto; validar JavaScript com
-  `node --check`; executar `npm.cmd test` e `git diff --check`; recriar o pacote
+  
+ode --check`; executar 
+pm.cmd test` e `git diff --check`; recriar o pacote
   oficial com `CRIAR-PACOTE-APP.ps1`; informar o SHA-256; e entregar comandos
   prontos para commit/push, deploy de produção, geração do pacote, ZIP externo,
   instalação nova e atualização local.
@@ -1627,7 +1655,8 @@ em uso; os dois enderecos HTTPS respondendo com redirecionamento para login.
 ## Dependências e catálogos separados na versão 1.3.25
 
 - As dependências compatíveis receberam as correções disponíveis pelo
-  `npm audit fix`, sem `--force` e sem trocar versões principais do Express ou
+  
+pm audit fix`, sem `--force` e sem trocar versões principais do Express ou
   do navegador usado pelo WhatsApp.
 - A auditoria ainda aponta vulnerabilidades transitivas em `extract-zip` e
   `qs`. A primeira só é corrigida pelo Puppeteer 25, ainda não declarado pelo
@@ -1692,7 +1721,8 @@ em uso; os dois enderecos HTTPS respondendo com redirecionamento para login.
   filtros, histórico, conversão/criação de cliente e envio pelo WhatsApp. A
   refatoração é compartilhada pelos quatro perfis e não altera dados.
 - As vulnerabilidades transitivas do Puppeteer/WhatsApp e Express continuam
-  documentadas e não recebem `npm audit fix --force`.
+  documentadas e não recebem 
+pm audit fix --force`.
 
 ## Rotas de Atendimentos separadas na versão 1.3.29
 
@@ -1749,9 +1779,11 @@ em uso; os dois enderecos HTTPS respondendo com redirecionamento para login.
   próprias rotas sem alteração. Bancos, configurações, consentimentos já
   gravados, históricos, backups e sessões do WhatsApp são preservados;
   não há migração, seed nem ação manual adicional após deploy/atualização.
-- Validação: `node --check` nos JavaScripts alterados, comparação dos 22
+- Validação: 
+ode --check` nos JavaScripts alterados, comparação dos 22
   handlers com a versão anterior, sete testes novos de comportamento e
-  montagem em banco temporário, suíte `npm.cmd test`, `git diff --check`,
+  montagem em banco temporário, suíte 
+pm.cmd test`, `git diff --check`,
   geração oficial e teste do pacote limpo. Navegação em navegador não foi
   executada nesta entrega.
 - Limitação: renderização e auxiliares compartilhados permanecem no arquivo
@@ -1777,7 +1809,8 @@ em uso; os dois enderecos HTTPS respondendo com redirecionamento para login.
   instalações locais. O Painel Mestre continua com sua Central de Saúde e não
   recebe funções duplicadas. Não há migração, seed, novos valores iniciais ou
   ação manual posterior ao deploy/atualização.
-- Validação: `node --check` nos arquivos JavaScript, três testes específicos em
+- Validação: 
+ode --check` nos arquivos JavaScript, três testes específicos em
   bancos temporários, suíte interna com 136 testes, oito testes Playwright em
   Chrome incluindo navegação e filtro da central, `git diff --check`, geração
   oficial e teste de instalação limpa do pacote.
@@ -1801,7 +1834,8 @@ em uso; os dois enderecos HTTPS respondendo com redirecionamento para login.
   somente o banco de seu `DATA_DIR`; não há tabela, migração, seed, configuração
   inicial ou ação manual posterior ao deploy/atualização. Bancos,
   configurações, pagamentos, históricos, backups e sessões são preservados.
-- Validação: `node --check` nos arquivos JavaScript, três testes específicos em
+- Validação: 
+ode --check` nos arquivos JavaScript, três testes específicos em
   bancos temporários, suíte interna com 139 testes, testes Playwright em Chrome,
   `git diff --check`, geração oficial e teste de instalação limpa do pacote.
 
@@ -1823,7 +1857,8 @@ em uso; os dois enderecos HTTPS respondendo com redirecionamento para login.
   valor inicial. Bancos, configurações, pagamentos, históricos, backups e
   sessões são preservados, sem ação manual posterior à atualização.
 - Validação: três testes específicos em bancos temporários, suíte interna,
-  Playwright em Chrome, `node --check`, `git diff --check`, geração oficial e
+  Playwright em Chrome, 
+ode --check`, `git diff --check`, geração oficial e
   teste de instalação limpa do pacote.
 
 ## Ações administrativas na Central de Pendências na versão 1.3.36
@@ -1842,7 +1877,8 @@ em uso; os dois enderecos HTTPS respondendo com redirecionamento para login.
 - A mudança afeta o painel administrador, clientes comerciais provisionados e
   instalações locais; o Painel Mestre permanece inalterado. Não há seed nem
   ação manual após deploy ou atualização. Foram executados sete testes
-  específicos, `node --check` nos arquivos alterados e `git diff --check`.
+  específicos, 
+ode --check` nos arquivos alterados e `git diff --check`.
 
 ## Edição de atendimentos na versão 1.3.37
 
@@ -1891,8 +1927,10 @@ pm ci normalmente.
 
 - A tela protegida `/mensagens-informativas` foi consolidada no painel de clientes para envio manual de orientações com texto e uma ou várias imagens, fora do fluxo de campanhas. Permite escolher clientes, mover clientes entre listas, selecionar arquivos e visualizar as imagens antes do envio.
 - O layout da tela foi ajustado para manter clientes disponíveis, controles de transferência, clientes selecionados e upload distribuídos horizontalmente. O botão de transferência foi reduzido e o botão `Enviar informativo` foi fixado no rodapé esquerdo do formulário, sem sobrepor o upload.
-- A dependência `@playwright/test` permanece em `devDependencies`; o arquivo `.npmrc` define `include=dev` para impedir que instalações npm removam o Playwright. O Chromium deve ser instalado com `npx playwright install chromium` quando necessário.
-- A validação E2E foi executada após as alterações: 11 testes aprovados. Foram executados também `node --check` na rota e `git diff --check`.
+- A dependência `@playwright/test` permanece em `devDependencies`; o arquivo `.npmrc` define `include=dev` para impedir que instalações npm removam o Playwright. O Chromium deve ser instalado com 
+px playwright install chromium` quando necessário.
+- A validação E2E foi executada após as alterações: 11 testes aprovados. Foram executados também 
+ode --check` na rota e `git diff --check`.
 - A entrega continua exigindo revisão, commit e push na branch `main`, execução de `deploy.ps1` (administração e Painel Mestre), recriação do pacote local e geração do ZIP externo. Nenhum segredo ou dado de cliente foi registrado neste contexto.
 
 - Correção 09/09/2026: envio de informativo agora aceita clientes já movidos para a lista selecionada; o aviso de seleção aparece somente quando a lista está vazia. Validado com 11 testes E2E aprovados.
@@ -1951,7 +1989,8 @@ pm ci normalmente.
 
 ## Correção da inicialização WhatsApp em 17/09/2026
 
-- O diagnóstico em produção confirmou que a sessão autentica, mas não chega ao evento `ready`; por isso os envios de texto e mídia falham mesmo com o estado HTTP inicialmente marcado como operacional. A dependência oficial foi atualizada e fixada em `whatsapp-web.js` `1.34.7`, que usa a injeção atualizada do WhatsApp Web, em vez de deixar o `npm ci` escolher versões diferentes.
+- O diagnóstico em produção confirmou que a sessão autentica, mas não chega ao evento `ready`; por isso os envios de texto e mídia falham mesmo com o estado HTTP inicialmente marcado como operacional. A dependência oficial foi atualizada e fixada em `whatsapp-web.js` `1.34.7`, que usa a injeção atualizada do WhatsApp Web, em vez de deixar o 
+pm ci` escolher versões diferentes.
 - A atualização remove somente a dependência incompatível do código executado. Banco, configurações, backups, sessões `.wwebjs_auth`, diretórios `DATA_DIR` e processos de cada instalação continuam preservados.
 - Depois do deploy, a ação manual é aguardar o processo alcançar `ready`/`conectado` e fazer um envio real de teste para um cliente. Se a sessão estiver em `autenticado` sem `conectado`, não enviar cobranças: conferir o log e usar a reconexão segura; gerar novo QR somente se o processo não recuperar a sessão.
 - O envio do PIX não solicita mais a marcação da conversa como lida (`sendSeen`); essa chamada secundária falhava em algumas cargas do WhatsApp Web e não é necessária para entregar texto ou imagem.
@@ -1984,7 +2023,8 @@ pm ci normalmente.
 
 - O Bônus Mensal deixou de aparecer no menu de planos enviado pelo WhatsApp e na lista comercial usada para resolver a opção escolhida. Mensal passa a ser a opção 1, seguido pelos demais planos vendáveis. O bônus permanece como mecanismo interno, disponível somente quando um cliente já possui saldo de bônus.
 - A mudança afeta administrador, clientes comerciais e instalações locais; o Painel Mestre não participa do menu. Não altera cadastro, créditos de bônus, planos existentes, bancos, sessões, PIX, backups ou configurações. Não requer migração.
-- Validação: teste do menu com Bônus Mensal e planos comerciais, `node --check` nos módulos alterados, `git diff --check` e suíte interna com 160 testes aprovados. A atualização da instância local ainda depende de recuperação do registro do PM2.
+- Validação: teste do menu com Bônus Mensal e planos comerciais, 
+ode --check` nos módulos alterados, `git diff --check` e suíte interna com 160 testes aprovados. A atualização da instância local ainda depende de recuperação do registro do PM2.
 
 ## Bloqueio definitivo de fallback PIX em 18/09/2026
 

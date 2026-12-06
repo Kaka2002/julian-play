@@ -1,9 +1,17 @@
+## Implementado — três vencimentos por página no Dashboard — versão 1.4.40
+
+- A paginação dos próximos vencimentos fica fixa em três clientes por página, sem reduzir o número pela altura da janela. A tela pode rolar; o botão existente de voltar ao topo aparece após rolagem em página longa.
+- Afeta painel administrador, comerciais no servidor e instalação local; Mestre sem alteração. Preserva dados, configurações, sessões, backups e integração Lume. Sem migração ou ação manual.
+- Validação integral 
+pm run test:entrega`: 267/267 testes internos e 27/27 de navegador aprovados em cópia isolada. Pacote instalador recompilado; ZIP externo com 23 entradas, SHA-256 `e423d2ee1c1ec2872488bbbf76cb234751b48e6fe36006740425ee1d7ff4badd`. Commit, push e deploy pendentes.
+
 ## Parcial — impedir cobranças por mídia comum — versão 1.4.39
 
 - Causa confirmada no banco do administrador: a cobrança da Márcia (R$ 35, referência PIX-WA-94FBAF4E577BE3C18982212C, criada 10:44 UTC/07:44 Brasília) guardou exatamente a foto da TV congelada mostrada na conversa. O código anterior registrava toda mídia JPG/PNG/PDF como comprovante, sem conferir legenda; mensagens com mídia também desviavam do atendimento normal.
 - Implementado filtro de legenda explícita `Comprovante PIX`/PIX pago ou escolha `assinatura <id>`; mídia de suporte com texto segue para o atendimento normal e mídia sem legenda não abre pendência. Instruções de pagamento agora pedem a legenda. Sem migração; pagamentos válidos, cadastros, vencimentos, configurações, sessões WhatsApp e integração Lume não são alterados.
 - A cobrança falsa e a nota correspondente foram retiradas após backup verificado do banco e da foto; o evento original foi mantido e a remoção registrada. Backup em `D:\JulianPlayDados\admin\backups\falso-pix-tv-2026-12-03T11-14-26-765Z`.
-- Validação de entrega em cópia isolada com Node 20.20.2: `npm ci`, 267/267 testes internos e 27/27 testes de navegador aprovados. Comprovante local DPAPI de 48 horas criado e validado para reutilização no deploy, evitando repetição de testes. PM2 restaurou as duas instâncias e o painel foi confirmado carregado no navegador na versão 1.4.38; a verificação local de `/ready` dentro do ambiente isolado expirou. Pacote 1.4.39 gerado e manifesto Ed25519 validado, SHA-256 `fa2ae52ef5b51228c1ade14eccfedd5b3230144136f1e68d94d121280c25dfe5`; ZIP externo com 23 entradas validado, SHA-256 `041d623981a053f61cad7b2c7e2318d5292a7ab7628a3619b3dd3cf740d8ffc2`. Commit/push e deploy pendentes; versão 1.4.39 está somente local. Sem mudança no Lume.
+- Validação de entrega em cópia isolada com Node 20.20.2: 
+pm ci`, 267/267 testes internos e 27/27 testes de navegador aprovados. Comprovante local DPAPI de 48 horas criado e validado para reutilização no deploy, evitando repetição de testes. PM2 restaurou as duas instâncias e o painel foi confirmado carregado no navegador na versão 1.4.38; a verificação local de `/ready` dentro do ambiente isolado expirou. Pacote 1.4.39 gerado e manifesto Ed25519 validado, SHA-256 `fa2ae52ef5b51228c1ade14eccfedd5b3230144136f1e68d94d121280c25dfe5`; ZIP externo com 23 entradas validado, SHA-256 `041d623981a053f61cad7b2c7e2318d5292a7ab7628a3619b3dd3cf740d8ffc2`. Deploy oficial concluído em 03/12/2026 pelo `deploy.ps1`, commit de código `8efc1695d8df054b26ead6f8ba54d2ac7af72d1a`. Backups verificados para admin, Mestre e AMPLAYTV. Os dois painéis carregaram em 1.4.39; o Mestre mostra WhatsApp conectado e zero PIX pendentes. AMPLAYTV continua offline/licença vencida, fora do escopo. Pacote local recriado e ZIP externo conferido (`1e5ceb03b52202493c987e8038c11c76161b7087b1272f7ec8198441c08408e7`). CI não acionada; nenhuma alteração ao Lume.
 
 ## Implementado — Central de Pendências sem falhas comuns de envio — versão 1.4.38
 
@@ -15,12 +23,15 @@
 
 - A tarefa do Windows estava restaurando o PM2 e reiniciando imediatamente o administrador e o Mestre. O histórico de 01/12 mostra a instância administrativa iniciando e recebendo shutdown dois segundos depois; no ciclo seguinte o WhatsApp emitiu `LOGOUT`, limpou a autenticação local e passou a aguardar QR. O PM2 dump atual contém o `DATA_DIR` correto; não foi identificada configuração de perfil conflitante.
 - `start-pm2.ps1` mantém instâncias que `pm2 resurrect` restaurou e só inicia as ausentes. O teste de regressão protege contra `delete`/duplo início. Causa provável da corrida local; os registros não provam que ela explica qualquer revogação remota futura. Nenhum processo foi reiniciado durante este diagnóstico. Sem alterações no Lume.
-- Validação integral do candidato 1.4.38 (`npm run test:entrega`) aprovada com 266 testes internos e 27 de navegador; pacote interno assinado e ZIP externo gerados e conferidos. A nova sessão conectou após leitura de QR em 01/12; não houve deploy nem reinício nesta etapa. Atualização de produção pendente e estabilidade deve ser confirmada no próximo boot.
+- Validação integral do candidato 1.4.38 (
+pm run test:entrega`) aprovada com 266 testes internos e 27 de navegador; pacote interno assinado e ZIP externo gerados e conferidos. A nova sessão conectou após leitura de QR em 01/12; não houve deploy nem reinício nesta etapa. Atualização de produção pendente e estabilidade deve ser confirmada no próximo boot.
 
 ## Parcial — indicador de digitação e resolução de contatos LID — versão 1.4.26
 
 - Corrigido o caminho de atendimento por LID para começar o estado “digitando…” antes da busca do telefone associado, renovar a indicação durante espera longa e limitar a resolução ao vínculo LID/telefone real do WhatsApp Web. O assistente de gestão reutiliza a associação e não faz consultas reversas demoradas.
-- Validação: `npm run test:entrega` passou com 264/264 testes internos e 26/26 testes de navegador no checkout local; candidato limpo do deploy passou 263/263 testes internos. Workflow `Validacao do Julian Play` #324 aprovado. `node --check` e teste direcionado 5/5 aprovados; aviso de checksum divergente de migração histórica não falhou o teste. Pacote 1.4.26 e ZIP externo gerados e conferidos.
+- Validação: 
+pm run test:entrega` passou com 264/264 testes internos e 26/26 testes de navegador no checkout local; candidato limpo do deploy passou 263/263 testes internos. Workflow `Validacao do Julian Play` #324 aprovado. 
+ode --check` e teste direcionado 5/5 aprovados; aviso de checksum divergente de migração histórica não falhou o teste. Pacote 1.4.26 e ZIP externo gerados e conferidos.
 - Deploy do commit `d0096c0d` concluído; os painéis estão prontos na versão 1.4.26, com backups de banco verificados e pacote recriado. As alterações locais de Lume foram restauradas e ficaram fora da release. Falta validar em aparelho real uma mensagem comercial e um comando de gestão; nenhum envio real foi feito durante a alteração.
 
 ## Parcial — notificações WhatsApp de contratos Lume — versão 1.4.25
@@ -123,7 +134,8 @@ código; itens operacionais externos não são marcados como implementados.
   fora do fluxo. Bancos, configurações, sessões, backups e dados do cliente
   são preservados. Limitação: o cache fixado só é ativado onde o arquivo
   anterior está disponível; sem ele, a biblioteca usa a versão Web atual.
-  Validação: `node --check`, teste de envio sem ID e de prevenção de
+  Validação: 
+ode --check`, teste de envio sem ID e de prevenção de
   duplicidade, suíte interna, testes de navegação, geração do pacote e
   workflow remoto. Após o deploy, a chegada no telefone do cliente ainda
   precisa ser conferida em uma tentativa real.
@@ -133,7 +145,8 @@ código; itens operacionais externos não são marcados como implementados.
   selecionados. A funcionalidade é independente de campanhas e respeita
   clientes ativos com telefone válido e opt-out de WhatsApp. Imagens ficam no
   DATA_DIR da instalação; não há compartilhamento entre instalações. Validada
-  com `node --check` e `git diff --check`. Requer abrir a nova rota no painel
+  com 
+ode --check` e `git diff --check`. Requer abrir a nova rota no painel
   após o deploy.
 
 - Versão 1.3.37: a identificação "Licenciado para" fica restrita às telas
@@ -333,7 +346,8 @@ código; itens operacionais externos não são marcados como implementados.
 
 ## Validações operacionais de 11/09/2026
 
-- Dependências de produção: `npm audit --omit=dev` foi executado com acesso ao
+- Dependências de produção: 
+pm audit --omit=dev` foi executado com acesso ao
   registro. As correções seguras atualizaram `js-yaml` e `body-parser` e
   fixaram `qs` em `6.16.0` por override. O resultado caiu de 9 para 5
   vulnerabilidades; permanecem 5 vulnerabilidades altas no `extract-zip`

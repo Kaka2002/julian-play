@@ -246,7 +246,7 @@ const DASHBOARD_AUTO_REFRESH_MS = Number(process.env.DASHBOARD_AUTO_REFRESH_MS |
 const CLIENTES_POR_PAGINA = 5;
 const FINANCEIRO_POR_PAGINA = 5;
 const REGISTROS_POR_PAGINA = 5;
-const DASHBOARD_VENCIMENTOS_POR_PAGINA = 5;
+const DASHBOARD_VENCIMENTOS_POR_PAGINA = 3;
 const OPCOES_POR_PAGINA = [5, 10, 20, 40, 60, 80, 100];
 const IMAGEM_CAMPANHA_AMIZADE = path.join(__dirname, '..', 'assets', 'amizade-presente.png');
 const IMAGEM_CAMPANHA_AMIZADE_BASE = path.join(__dirname, '..', 'assets', 'amizade-presente-base.png');
@@ -431,11 +431,8 @@ function quantidadePorPagina(valor, padrao = 5) {
     return OPCOES_POR_PAGINA.includes(quantidade) ? quantidade : padrao;
 }
 
-function quantidadeVencimentosDashboard(valor, padrao = DASHBOARD_VENCIMENTOS_POR_PAGINA) {
-    const quantidade = Number.parseInt(valor, 10);
-    return Number.isFinite(quantidade) && quantidade >= 1 && quantidade <= DASHBOARD_VENCIMENTOS_POR_PAGINA
-        ? quantidade
-        : padrao;
+function quantidadeVencimentosDashboard() {
+    return DASHBOARD_VENCIMENTOS_POR_PAGINA;
 }
 
 function paginarItens(itens = [], pagina = 1, porPagina = 5) {
@@ -8287,34 +8284,6 @@ function cardVencimento(cliente) {
     </div>`;
 }
 
-function ajustarPaginacaoVencimentosScript(total, porPagina) {
-    return `<script>
-        (() => {
-            if (!window.matchMedia('(min-width: 981px)').matches) return;
-
-            const lista = document.querySelector('[data-dashboard-due-list]');
-            const primeiraLinha = lista?.querySelector('.client-row');
-            if (!lista || !primeiraLinha) return;
-
-            const url = new URL(window.location.href);
-            const espacoAteRodape = Math.max(0, window.innerHeight - lista.getBoundingClientRect().top - 44);
-            const alturaLinha = Math.max(1, primeiraLinha.getBoundingClientRect().height);
-            const quantidade = Math.max(1, Math.min(${DASHBOARD_VENCIMENTOS_POR_PAGINA}, Math.floor(espacoAteRodape / alturaLinha)));
-            const atual = ${Number(porPagina)};
-            const total = ${Number(total)};
-
-            if (total > 0 && quantidade !== atual) {
-                url.searchParams.set('porPagina', String(quantidade));
-                url.searchParams.set('pagina', '1');
-                try {
-                    sessionStorage.setItem('julian-play-paginacao-posicao', JSON.stringify({ destino: url.toString(), instante: Date.now(), indice: -1, scroll: window.scrollY }));
-                } catch (_) {}
-                window.location.replace(url.toString());
-            }
-        })();
-    </script>`;
-}
-
 function dashboard(clientes, pagina = 1, porPagina = DASHBOARD_VENCIMENTOS_POR_PAGINA, receitaBase = clientes, aniversariantes = [], resumoSuporte = {}, resumoComercial = {}, pagamentosMes = [], planos = [], pendencias = { itens: [], resumo: {} }, paginaPrioridades = 1, indicacoesResumo = [], campanhaIndicacao = null) {
     const resumo = calcularResumo(clientes);
     const receita = calcularReceitaMensal(receitaBase);
@@ -8479,7 +8448,6 @@ function dashboard(clientes, pagina = 1, porPagina = DASHBOARD_VENCIMENTOS_POR_P
     </section>
     ${aniversariantesHtml}
     ${prioridadesDoDiaHtml}
-    ${ajustarPaginacaoVencimentosScript(proximosPaginados.total, proximosPaginados.porPagina)}
     ${autoAtualizarPaginaScript(DASHBOARD_AUTO_REFRESH_MS)}`;
 }
 

@@ -560,18 +560,20 @@ test('paginacoes permitem escolher quantidade com padrao inicial de cinco', () =
     assert.match(rota, /parametroPorPagina: 'historicoPorPagina'/);
     assert.match(rota, /parametroPorPagina: 'linhaPorPagina'/);
     assert.match(rota, /const FINANCEIRO_POR_PAGINA = 5/);
-    assert.match(rota, /const DASHBOARD_VENCIMENTOS_POR_PAGINA = 5/);
+    assert.match(rota, /const DASHBOARD_VENCIMENTOS_POR_PAGINA = 3/);
 });
 
-test('painel compacto pagina vencimentos conforme a altura disponivel', () => {
+test('dashboard mantem tres vencimentos por pagina e permite rolagem', () => {
     const rota = fs.readFileSync(path.join(repoRoot, 'routes', 'clientesRoute.js'), 'utf8');
     assert.match(rota, /ativo === 'painel' \? 'dashboard-page'/);
     assert.match(rota, /@media \(min-width: 981px\) \{[\s\S]*\.dashboard-page \.dashboard-metrics \.metric/);
-    assert.match(rota, /function quantidadeVencimentosDashboard\(valor/);
-    assert.match(rota, /window\.innerHeight - lista\.getBoundingClientRect\(\)\.top/);
-    assert.match(rota, /Math\.max\(1, Math\.min\(\$\{DASHBOARD_VENCIMENTOS_POR_PAGINA\}/);
+    assert.match(rota, /function quantidadeVencimentosDashboard\(\) \{\s*return DASHBOARD_VENCIMENTOS_POR_PAGINA;/);
+    assert.doesNotMatch(rota, /window\.innerHeight - lista\.getBoundingClientRect\(\)\.top/);
+    assert.match(rota, /DASHBOARD_VENCIMENTOS_POR_PAGINA = 3/);
     assert.match(rota, /data-dashboard-due-list/);
     assert.match(rota, /mostrarQuantidade: false/);
+    assert.match(rota, /class="back-to-top"/);
+    assert.match(rota, /window\.scrollTo\(\{ top: 0, behavior: 'smooth' \}\)/);
 });
 
 test('aba do navegador usa a logo configurada como icone', () => {
