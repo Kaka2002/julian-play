@@ -2,8 +2,7 @@
 
 - A paginação dos próximos vencimentos fica fixa em três clientes por página, sem reduzir o número pela altura da janela. A tela pode rolar; o botão existente de voltar ao topo aparece após rolagem em página longa.
 - Afeta painel administrador, comerciais no servidor e instalação local; Mestre sem alteração. Preserva dados, configurações, sessões, backups e integração Lume. Sem migração ou ação manual.
-- Validação integral 
-pm run test:entrega`: 267/267 testes internos e 27/27 de navegador aprovados em cópia isolada. Pacote instalador recompilado; ZIP externo com 23 entradas, SHA-256 `e423d2ee1c1ec2872488bbbf76cb234751b48e6fe36006740425ee1d7ff4badd`. Commit, push e deploy pendentes.
+- Validação integral `npm run test:entrega`: 267/267 testes internos e 27/27 de navegador aprovados em cópia isolada. Pacote instalador recompilado; ZIP externo com 23 entradas, SHA-256 `582daedfcb6c2a1f32c5914edec31dce4b9a76145b04a05ad1380e2159b9bf66`. Código publicado no commit `e5285ad8` em `origin/main`; deploy de produção pendente de execução no PowerShell como Administrador.
 
 ## Parcial — impedir cobranças por mídia comum — versão 1.4.39
 

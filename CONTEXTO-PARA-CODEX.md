@@ -2,8 +2,7 @@
 
 - A lista de próximos vencimentos usa sempre três clientes por página, independente da altura da janela; o conteúdo pode exigir rolagem. O botão existente “Voltar ao topo” continua visível em páginas longas após rolar e retorna suavemente ao início.
 - Impacto: painel administrador, comerciais no servidor e instalação local; Painel Mestre sem mudança. Nenhuma alteração a dados, configurações, sessões, backups ou integração Lume. Sem migração ou ação manual.
-- Validação: 
-pm run test:entrega` aprovado em cópia isolada com Node 20.20.2: 267/267 testes internos e 27/27 testes de navegador. Sintaxe e `git diff --check` aprovados. Pacote de instalação compilado; ZIP externo com 23 arquivos conferido, SHA-256 `e423d2ee1c1ec2872488bbbf76cb234751b48e6fe36006740425ee1d7ff4badd`. Publicação em produção pendente.
+- Validação: `npm run test:entrega` aprovado em cópia isolada com Node 20.20.2: 267/267 testes internos e 27/27 testes de navegador. Sintaxe e `git diff --check` aprovados. Pacote de instalação compilado; ZIP externo com 23 arquivos conferido, SHA-256 `582daedfcb6c2a1f32c5914edec31dce4b9a76145b04a05ad1380e2159b9bf66`. Publicação em produção pendente.
 
 ## Comprovantes PIX explícitos e mídias de suporte — versão 1.4.39
 
