@@ -1,3 +1,9 @@
+## Confirmação de renovação pelo robô no histórico — versão 1.4.42
+
+- O histórico exibe “Enviar pelo robô” para confirmações não enviadas de pagamentos aprovados manualmente pelo Financeiro. A ação reutiliza a mensagem de renovação e o WhatsApp conectado à instalação, marca a confirmação como enviada após o retorno do serviço de envio e bloqueia envios simultâneos do mesmo pagamento no processo do painel.
+- Impacto: painel administrador, comerciais no servidor e instalação local. Painel Mestre sem mudança. Preserva baixa, pagamentos, contratos, vencimentos, base de dados, anexos, configurações, sessões e backups. Sem migração. Após o deploy, o operador aciona o botão no pagamento desejado.
+- Validacao integral: 268 testes internos e 27 de navegador aprovados com Node 20.20.2 em copia isolada. Sintaxe e git diff --check aprovados. Comprovante DPAPI emitido por 48 horas para o candidato validado. Pacote interno com assinatura Ed25519 verificada e ZIP externo de 23 arquivos conferido (SHA-256 160cd3439e48c73eefddf151621b2b691a74c464d10672005fadc9061450a6cd). Deploy pendente. Nenhum envio real.
+
 ## Confirmação WhatsApp após baixa manual de pendência — versão 1.4.41
 
 - Ao confirmar no Financeiro uma cobrança manual ou um comprovante PIX recebido pelo WhatsApp, o sistema registra a renovação no histórico existente e tenta enviar a confirmação pelo WhatsApp conectado. Se o WhatsApp estiver desconectado ou ocorrer falha, a renovação continua registrada como não enviada.

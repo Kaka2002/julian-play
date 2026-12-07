@@ -1,3 +1,9 @@
+## Implementado — confirmação de renovação pelo robô no histórico — versão 1.4.42
+
+- O botão “Enviar pelo robô” usa a confirmação de renovação do pagamento existente e grava o estado de envio no histórico. Requer pagamento aprovado no Financeiro, renovação com vencimento e WhatsApp conectado. Um mesmo pagamento só pode ter um envio pelo histórico em andamento no processo do painel.
+- Afeta painel administrador, clientes comerciais no servidor e instalação local. Painel Mestre sem mudança. Preserva pagamentos, contratos, vencimentos, anexos, configurações, sessões e backups. Sem migração. Após o deploy, a ação é manual pelo histórico.
+- Validacao integral: 268 testes internos e 27 de navegador aprovados com Node 20.20.2 em copia isolada. Sintaxe e git diff --check aprovados. Comprovante DPAPI emitido por 48 horas para o candidato validado. Pacote interno com assinatura Ed25519 verificada e ZIP externo de 23 arquivos conferido (SHA-256 160cd3439e48c73eefddf151621b2b691a74c464d10672005fadc9061450a6cd). Deploy pendente. Nenhum envio real.
+
 ## Implementado — confirmação após baixa manual de pendência — versão 1.4.41
 
 - Ao confirmar uma pendência manual no Financeiro, o sistema registra a renovação e tenta enviar a confirmação pelo WhatsApp conectado. Falha ou desconexão mantém a renovação registrada e a mensagem não enviada.

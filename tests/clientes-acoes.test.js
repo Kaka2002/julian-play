@@ -98,10 +98,66 @@ function preparar(deps = {}) {
         const route = router.stack.find(item => item.route?.path === caminho && item.route.methods[metodo]);
         assert.ok(route, `Rota ausente: ${metodo} ${caminho}`);
         const res = { redirect(url) { this.url = url; }, status(code) { this.code = code; return this; } };
-        await route.route.stack[0].handle({ params: { id: '7' }, body: {}, query: {}, ...req }, res);
+        await route.route.stack[0].handle({ method: metodo.toUpperCase(), params: { id: '7' }, body: {}, query: {}, ...req }, res);
         return res;
     };
 }
+
+test('histórico envia confirmação pelo robô uma vez e reutiliza o pagamento aprovado', async () => {
+    const cliente = { id: 7, telefone: '5511999999999' };
+    const pagamento = { id: 11, vencimentoNovo: '2027-01-07', mensagemEnviada: 0 };
+    let aprovado = false;
+    let conectado = false;
+    let envios = 0;
+    let concluirEnvio;
+    let iniciarEnvio;
+    const envioIniciado = new Promise(resolve => { iniciarEnvio = resolve; });
+    const envioPendente = new Promise(resolve => { concluirEnvio = resolve; });
+    const executar = preparar({
+        buscarClientePorId: async () => cliente,
+        buscarPagamentoCliente: async (id, pagamentoId) => {
+            assert.deepEqual([id, pagamentoId], ['7', '11']);
+            return pagamento;
+        },
+        confirmarPendenciaPix: async (id, pagamentoId) => {
+            assert.deepEqual([id, pagamentoId], [7, 11]);
+            return aprovado;
+        },
+        montarMensagemRenovacaoConfirmada: (cadastro, registro) => {
+            assert.equal(cadastro, cliente);
+            assert.equal(registro, pagamento);
+            return 'Renovação confirmada';
+        },
+        getStatusWhatsApp: () => ({ conectado }),
+        getClient: () => ({}),
+        enviarMensagemWhatsAppComFallback: async (_, telefone, texto) => {
+            assert.equal(telefone, cliente.telefone);
+            assert.equal(texto, 'Renovação confirmada');
+            envios++;
+            iniciarEnvio();
+            await envioPendente;
+        },
+        marcarPagamentoMensagem: async (id, enviado) => {
+            assert.deepEqual([id, enviado], [11, true]);
+            pagamento.mensagemEnviada = 1;
+        }
+    });
+    const enviar = () => executar('post', '/clientes/:id/pagamentos/:pagamentoId/enviar-pelo-robo', {
+        params: { id: '7', pagamentoId: '11' }
+    });
+    assert.match((await enviar()).url, /confirmados manualmente no Financeiro/);
+    aprovado = true;
+    assert.match((await enviar()).url, /Conecte o WhatsApp/);
+    assert.equal(pagamento.mensagemEnviada, 0);
+    conectado = true;
+    const primeiroEnvio = enviar();
+    await envioIniciado;
+    assert.match((await enviar()).url, /já está sendo enviada/);
+    concluirEnvio();
+    assert.match((await primeiroEnvio).url, /enviada pelo robô/);
+    assert.match((await enviar()).url, /já consta como enviada/);
+    assert.equal(envios, 1);
+});
 
 test('cadastro encaminha status, consentimento e autoria ao servico central', async () => {
     let recebido;

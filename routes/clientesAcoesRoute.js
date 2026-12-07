@@ -6,6 +6,7 @@ const express = require('express');
 function criarClientesAcoesRoute(deps = {}) {
     const router = express.Router();
     const renovacoesRecentes = new Map();
+    const confirmacoesEmEnvio = new Set();
     const RENOVACAO_SUBMISSAO_DUPLICADA_MS = 120000;
     const {
         CHAVE_MODELO_TESTE_EXPIRADO_ASSINATURA,
@@ -29,6 +30,7 @@ function criarClientesAcoesRoute(deps = {}) {
         clienteEhTeste,
         clientePodeReceberReativacao,
         clienteTesteExpirado,
+        confirmarPendenciaPix = (...args) => require('../services/pagamentoManualService').confirmarPendenciaPix(...args),
         criarCobrancaPayPal,
         dadosTesteLiberadoDoCliente,
         enviarCampanhaAmizadeManualPorId,
@@ -734,8 +736,15 @@ router.post('/clientes/:id/pagamentos/:pagamentoId/mensagem-enviada', async (req
     }
 });
 
-router.get('/clientes/:id/pagamentos/:pagamentoId/enviar-confirmacao-manual', async (req, res) => {
+async function confirmarRenovacaoPeloHistorico(req, res) {
     const { id, pagamentoId } = req.params;
+    const enviarPeloRobo = req.method === 'POST';
+    const chave = Number(pagamentoId);
+    const voltar = mensagem => res.redirect(`${montarUrlClienteMensagem(id, mensagem)}#renovar`);
+    if (enviarPeloRobo && confirmacoesEmEnvio.has(chave)) {
+        return voltar('A confirmação já está sendo enviada.');
+    }
+    if (enviarPeloRobo) confirmacoesEmEnvio.add(chave);
     try {
         const [cliente, pagamento] = await Promise.all([
             buscarClientePorId(id),
@@ -750,7 +759,7 @@ router.get('/clientes/:id/pagamentos/:pagamentoId/enviar-confirmacao-manual', as
         if (pagamento.formaPagamento === 'Cadastro inicial' || !pagamento.vencimentoNovo) {
             return res.redirect(`${montarUrlClienteMensagem(id, 'Este pagamento não possui confirmação de renovação.')}#renovar`);
         }
-        const confirmadoPeloFinanceiro = await require('../services/pagamentoManualService').confirmarPendenciaPix(
+        const confirmadoPeloFinanceiro = await confirmarPendenciaPix(
             Number(id), Number(pagamentoId)
         );
         if (!confirmadoPeloFinanceiro) {
@@ -758,6 +767,18 @@ router.get('/clientes/:id/pagamentos/:pagamentoId/enviar-confirmacao-manual', as
         }
         const mensagem = montarMensagemRenovacaoConfirmada(cliente, pagamento);
         const telefone = String(cliente.telefone || '').replace(/\D/g, '');
+        if (enviarPeloRobo) {
+            if (!/^\d{10,15}$/.test(telefone)) {
+                return voltar('Confira o telefone do cliente para enviar a confirmação.');
+            }
+            const client = getClient();
+            if (!client || !getStatusWhatsApp().conectado) {
+                return voltar('Conecte o WhatsApp do robô para enviar a confirmação.');
+            }
+            await enviarMensagemWhatsAppComFallback(client, telefone, mensagem, 'Envio da renovação pelo histórico');
+            await marcarPagamentoMensagem(pagamento.id, true);
+            return voltar('Confirmação de renovação enviada pelo robô.');
+        }
         const link = /^\d{10,15}$/.test(telefone)
             ? `https://wa.me/${telefone}?text=${encodeURIComponent(mensagem)}`
             : '';
@@ -776,12 +797,17 @@ router.get('/clientes/:id/pagamentos/:pagamentoId/enviar-confirmacao-manual', as
             ativo: 'clientes'
         });
     } catch (err) {
-        logControleClientes('Erro ao preparar confirmação manual de renovação', {
+        logControleClientes('Erro na confirmação de renovação pelo histórico', {
             clienteId: id, pagamentoId, erro: err.message
         });
-        return res.redirect(`${montarUrlClienteMensagem(id, err.message)}#renovar`);
+        return voltar(err.message);
+    } finally {
+        if (enviarPeloRobo) confirmacoesEmEnvio.delete(chave);
     }
-});
+}
+
+router.get('/clientes/:id/pagamentos/:pagamentoId/enviar-confirmacao-manual', confirmarRenovacaoPeloHistorico);
+router.post('/clientes/:id/pagamentos/:pagamentoId/enviar-pelo-robo', confirmarRenovacaoPeloHistorico);
 
 router.post('/clientes/:id/notas', async (req, res) => {
     try {

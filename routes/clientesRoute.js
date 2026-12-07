@@ -6100,7 +6100,10 @@ function secaoRenovacaoCliente(cliente = {}, listas = {}, pagamentos = []) {
                     ?'<span class="badge green">Enviada</span>'
                     : `<div><span class="badge orange">Não enviada</span></div>
                         ${pagamento.permiteEnvioManual && cliente.telefone
-                            ? `<a class="button secondary" style="margin-top:6px" href="/clientes/${escapar(cliente.id)}/pagamentos/${escapar(pagamento.id)}/enviar-confirmacao-manual">Preparar mensagem no WhatsApp</a>`
+                            ? `<form method="post" action="/clientes/${escapar(cliente.id)}/pagamentos/${escapar(pagamento.id)}/enviar-pelo-robo" style="margin-top:6px;">
+                                    <button class="button secondary" type="submit">Enviar pelo robô</button>
+                                </form>
+                                <a class="button secondary" style="margin-top:6px" href="/clientes/${escapar(cliente.id)}/pagamentos/${escapar(pagamento.id)}/enviar-confirmacao-manual">Preparar mensagem no WhatsApp</a>`
                             : ''}
                         <form method="post" action="/clientes/${escapar(cliente.id)}/pagamentos/${escapar(pagamento.id)}/mensagem-enviada" style="margin-top:6px;">
                             <button class="button secondary" type="submit">Marcar enviada</button>

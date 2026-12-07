@@ -1253,6 +1253,13 @@ function listarPagamentosCliente(clienteId) {
         `SELECT p.*,
             (COALESCE(p.vencimentoNovo, '') <> ''
                 AND COALESCE(p.formaPagamento, '') <> 'Cadastro inicial'
+                AND EXISTS (
+                    SELECT 1 FROM cobrancas_pix c
+                    WHERE c.pagamentoId = p.id
+                      AND c.clienteId = p.clienteId
+                      AND c.provedor IN ('paypal_manual', 'manual', 'pix_comprovante_whatsapp')
+                      AND c.status = 'aprovado'
+                )
                 AND NOT EXISTS (
                     SELECT 1 FROM cobrancas_pix c
                     WHERE c.pagamentoId = p.id
