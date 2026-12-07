@@ -1250,7 +1250,16 @@ async function adicionarNotaCliente(clienteId, texto) {
 
 function listarPagamentosCliente(clienteId) {
     return buscarTodos(
-        `SELECT p.*, (SELECT COUNT(*) FROM cliente_pagamento_comprovantes c
+        `SELECT p.*,
+            (COALESCE(p.vencimentoNovo, '') <> ''
+                AND COALESCE(p.formaPagamento, '') <> 'Cadastro inicial'
+                AND NOT EXISTS (
+                    SELECT 1 FROM cobrancas_pix c
+                    WHERE c.pagamentoId = p.id
+                      AND c.provedor = 'mercado_pago'
+                      AND c.status = 'aprovado'
+                )) AS permiteEnvioManual,
+            (SELECT COUNT(*) FROM cliente_pagamento_comprovantes c
             WHERE c.clienteId=p.clienteId AND c.pagamentoId=p.id) AS quantidadeComprovantes
         FROM cliente_pagamentos p
         WHERE p.clienteId = ?

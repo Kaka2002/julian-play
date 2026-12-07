@@ -3,6 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const db = require('../database/sqlite');
+const { getClient, getStatusWhatsApp } = require('../config/whatsapp');
 const {
     listarCobrancasManuais,
     registrarComprovanteManual,
@@ -105,9 +106,39 @@ router.post('/:id/confirmar', async (req, res) => {
     try {
         const resultado = await confirmarPagamentoManual(req.params.id, {
             identificadorManual: req.body.identificadorManual,
-            conferidoPor: req.usuarioPainel
+            conferidoPor: req.usuarioPainel,
+            enviarConfirmacao: async renovacao => {
+                const client = getClient();
+                if (!client || !getStatusWhatsApp().conectado) {
+                    throw new Error('WhatsApp desconectado. A confirmação permanece como não enviada no histórico do cliente.');
+                }
+                const telefone = String(renovacao.cliente?.telefone || '').replace(/\D/g, '');
+                if (!/^\d{10,15}$/.test(telefone)) throw new Error('Cliente sem telefone válido para WhatsApp.');
+                const valorApp = Number(String(renovacao.assinaturaApp || '').replace(',', '.')) > 0
+                    ? `\n*Assinatura App:* R$ ${renovacao.assinaturaApp}` : '';
+                const mensagem = `*RENOVAÇÃO CONFIRMADA*
+--------------------
+Olá, *${renovacao.cliente.nome || 'cliente'}*!
+
+Sua renovação foi registrada com sucesso.
+
+*Plano:* ${renovacao.plano}
+*Valor do plano:* R$ ${renovacao.valorPlano || renovacao.valorTotal || '0,00'}${valorApp}
+*Forma de pagamento:* ${renovacao.formaPagamento}
+*Novo vencimento:* ${renovacao.vencimentoNovo}
+
+Obrigado pela preferência.`;
+                const enviado = await client.sendMessage(`${telefone}@c.us`, mensagem, {
+                    linkPreview: false, sendSeen: false, waitUntilMsgSent: true
+                });
+                if (!enviado) throw new Error('O WhatsApp não confirmou o envio da mensagem.');
+            }
         });
-        const mensagem = resultado.duplicado ? 'Pagamento já estava confirmado.' : 'Pagamento confirmado e cliente renovado.';
+        const mensagem = resultado.duplicado
+            ? 'Pagamento já estava confirmado.'
+            : resultado.mensagemEnviada
+                ? 'Pagamento confirmado, renovação registrada e mensagem enviada ao cliente.'
+                : `Pagamento confirmado e renovação registrada. ${resultado.erroEnvioMensagem || 'Mensagem não enviada.'}`;
         return res.redirect(`/pagamentos-manuais?mensagem=${encodeURIComponent(mensagem)}`);
     } catch (err) {
         return res.redirect(`/pagamentos-manuais?mensagem=${encodeURIComponent(err.message)}`);

@@ -1,3 +1,10 @@
+## Confirmação WhatsApp após baixa manual de pendência — versão 1.4.41
+
+- Ao confirmar no Financeiro uma cobrança manual ou um comprovante PIX recebido pelo WhatsApp, o sistema registra a renovação no histórico existente e tenta enviar a confirmação pelo WhatsApp conectado. Se o WhatsApp estiver desconectado ou ocorrer falha, a renovação continua registrada como não enviada.
+- O histórico do cliente permite preparar uma confirmação manual para pagamentos aprovados por essas pendências. O link abre a conversa com o texto pronto para revisão e envio, usando o pagamento já existente. O operador marca a mensagem como enviada depois de enviá-la.
+- Impacto: painel administrador, clientes comerciais no servidor e instalação local. Painel Mestre sem mudança. Pagamentos, contratos, vencimentos, anexos, configurações, sessões e backups são preservados. Sem migração.
+- Validação: 267 testes internos e 27 testes de navegador aprovados. Sintaxe e git diff --check aprovados. npm run test:entrega aprovado em cópia isolada com Node 20.20.2: 267 testes internos e 27 testes de navegador. Artefatos finais gerados e conferidos. Nenhum envio real foi feito durante o desenvolvimento.
+
 ## Dashboard com três vencimentos por página — versão 1.4.40
 
 - A lista de próximos vencimentos usa sempre três clientes por página, independente da altura da janela; o conteúdo pode exigir rolagem. O botão existente “Voltar ao topo” continua visível em páginas longas após rolar e retorna suavemente ao início.

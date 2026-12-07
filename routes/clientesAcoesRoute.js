@@ -734,6 +734,55 @@ router.post('/clientes/:id/pagamentos/:pagamentoId/mensagem-enviada', async (req
     }
 });
 
+router.get('/clientes/:id/pagamentos/:pagamentoId/enviar-confirmacao-manual', async (req, res) => {
+    const { id, pagamentoId } = req.params;
+    try {
+        const [cliente, pagamento] = await Promise.all([
+            buscarClientePorId(id),
+            buscarPagamentoCliente(id, pagamentoId)
+        ]);
+        if (!cliente || cliente.anonimizadoEm || !pagamento) {
+            return res.redirect(montarUrlClienteMensagem(id, 'Pagamento não encontrado.'));
+        }
+        if (pagamento.mensagemEnviada) {
+            return res.redirect(`${montarUrlClienteMensagem(id, 'A confirmação já consta como enviada.')}#renovar`);
+        }
+        if (pagamento.formaPagamento === 'Cadastro inicial' || !pagamento.vencimentoNovo) {
+            return res.redirect(`${montarUrlClienteMensagem(id, 'Este pagamento não possui confirmação de renovação.')}#renovar`);
+        }
+        const confirmadoPeloFinanceiro = await require('../services/pagamentoManualService').confirmarPendenciaPix(
+            Number(id), Number(pagamentoId)
+        );
+        if (!confirmadoPeloFinanceiro) {
+            return res.redirect(`${montarUrlClienteMensagem(id, 'A mensagem fica disponível para pagamentos confirmados manualmente no Financeiro.')}#renovar`);
+        }
+        const mensagem = montarMensagemRenovacaoConfirmada(cliente, pagamento);
+        const telefone = String(cliente.telefone || '').replace(/\D/g, '');
+        const link = /^\d{10,15}$/.test(telefone)
+            ? `https://wa.me/${telefone}?text=${encodeURIComponent(mensagem)}`
+            : '';
+        const html = `<section class="panel" style="padding:24px">
+            <h1>Confirmação da renovação</h1>
+            <p>Confira a mensagem e toque em Enviar no WhatsApp. O painel não envia a mensagem nem confirma a entrega.</p>
+            <textarea readonly rows="12" style="width:100%">${escapar(mensagem)}</textarea>
+            <div class="actions" style="margin-top:16px">
+                ${link ? `<a class="button green" href="${escapar(link)}" target="_blank" rel="noopener noreferrer">Abrir conversa no WhatsApp</a>` : '<span>O telefone do cliente não permite abrir a conversa. Copie a mensagem e abra o WhatsApp manualmente.</span>'}
+                <a class="button secondary" href="/clientes/${escapar(id)}/editar#renovar">Voltar ao histórico</a>
+            </div>
+        </section>`;
+        return await renderizar(res, {
+            titulo: 'Confirmação da renovação',
+            conteudo: html,
+            ativo: 'clientes'
+        });
+    } catch (err) {
+        logControleClientes('Erro ao preparar confirmação manual de renovação', {
+            clienteId: id, pagamentoId, erro: err.message
+        });
+        return res.redirect(`${montarUrlClienteMensagem(id, err.message)}#renovar`);
+    }
+});
+
 router.post('/clientes/:id/notas', async (req, res) => {
     try {
         await adicionarNotaCliente(req.params.id, req.body.texto || req.body.notaPadrao);

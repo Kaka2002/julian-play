@@ -1,3 +1,10 @@
+## Implementado — confirmação após baixa manual de pendência — versão 1.4.41
+
+- Ao confirmar uma pendência manual no Financeiro, o sistema registra a renovação e tenta enviar a confirmação pelo WhatsApp conectado. Falha ou desconexão mantém a renovação registrada e a mensagem não enviada.
+- O histórico do cliente permite abrir a conversa com o texto da confirmação pronto para revisão e envio manual. “Marcar enviada” registra o envio após a ação do operador. O fluxo reutiliza o pagamento aprovado.
+- Perfis afetados: administrador, comerciais no servidor e instalação local. Painel Mestre sem mudança. Dados, anexos, configurações, sessões e backups preservados. Sem migração.
+- Validação completa: 267 testes internos e 27 testes de navegador aprovados. Sintaxe e git diff --check aprovados. npm run test:entrega aprovado em cópia isolada com Node 20.20.2: 267 testes internos e 27 testes de navegador. Pacote e ZIP final gerados e conferidos.
+
 ## Implementado — três vencimentos por página no Dashboard — versão 1.4.40
 
 - A paginação dos próximos vencimentos fica fixa em três clientes por página, sem reduzir o número pela altura da janela. A tela pode rolar; o botão existente de voltar ao topo aparece após rolagem em página longa.

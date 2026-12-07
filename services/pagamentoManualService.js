@@ -238,7 +238,23 @@ async function confirmarPagamentoManual(cobrancaId, dados = {}) {
                 cobrancaId: cobranca.id, clienteId: cobranca.clienteId, pagamentoId: renovacao.pagamentoId,
                 identificador, conferidoPor, vencimentoAnterior, vencimentoNovo
             });
-        return { aprovado: true, renovacao };
+        let mensagemEnviada = false;
+        let erroEnvioMensagem = '';
+        if (typeof dados.enviarConfirmacao === 'function') {
+            try {
+                await dados.enviarConfirmacao(renovacao);
+                mensagemEnviada = true;
+            } catch (erro) {
+                erroEnvioMensagem = erro.message;
+            }
+        } else {
+            erroEnvioMensagem = 'Envio da confirmação não configurado.';
+        }
+        await executar(
+            'UPDATE cliente_pagamentos SET mensagemEnviada = ?, erroMensagem = ? WHERE id = ?',
+            [mensagemEnviada ? 1 : 0, erroEnvioMensagem, renovacao.pagamentoId]
+        );
+        return { aprovado: true, renovacao, mensagemEnviada, erroEnvioMensagem };
     } catch (err) {
         await executar(
             `UPDATE cobrancas_pix SET status = 'erro_renovacao', erro = ?, atualizadoEm = CURRENT_TIMESTAMP WHERE id = ?`,
@@ -246,6 +262,16 @@ async function confirmarPagamentoManual(cobrancaId, dados = {}) {
         );
         throw err;
     }
+}
+
+async function confirmarPendenciaPix(clienteId, pagamentoId) {
+    return buscarUm(
+        `SELECT 1 FROM cobrancas_pix
+         WHERE clienteId = ? AND pagamentoId = ? AND status = 'aprovado'
+           AND provedor IN ('paypal_manual', 'manual', 'pix_comprovante_whatsapp')
+         LIMIT 1`,
+        [clienteId, pagamentoId]
+    ).then(Boolean);
 }
 
 async function estornarPagamentoManual(cobrancaId, dados = {}) {
@@ -289,5 +315,6 @@ module.exports = {
     registrarComprovanteManual,
     registrarComprovanteWhatsapp,
     confirmarPagamentoManual,
+    confirmarPendenciaPix,
     estornarPagamentoManual
 };
