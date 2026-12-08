@@ -31,3 +31,5 @@ whatsapp-ciclo-sessao.log
 
 # Rascunhos locais de desenvolvimento.
 .codex/
+
+.tools/
