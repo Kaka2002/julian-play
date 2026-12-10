@@ -25,5 +25,5 @@
 
 ## Estado para retomada
 - Produção em 10/12/2026: administrador (10001) e Mestre (9000) responderam `ready: true` na 1.4.43, commit `42883c44`. Pacote local 1.4.43 com SHA-256 conferido. Validação prévia: 271 testes internos e 27 de navegador.
-- Após o pareamento por QR, o WhatsApp continuou conectado ao fechar e reabrir o Painel Administrador. O servidor confirmou `CONNECTED`. Para esta correção, faltam apenas os testes dos comandos comercial e de gestão em aparelho real.
+- Após o pareamento por QR, o WhatsApp continuou conectado ao fechar e reabrir o Painel Administrador. O servidor confirmou `CONNECTED`. Carlo confirmou que os comandos comercial e de gestão funcionaram no WhatsApp pelo celular.
 - Pendências adicionais vigentes: confirmar correção de boot PM2 no próximo reinício real; homologar consulta Aura/Sigma após contratação e token mínimo. Não habilitar escritas.
