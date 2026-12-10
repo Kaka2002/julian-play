@@ -12,7 +12,7 @@
 - **Aura/Sigma (1.4.21):** consulta protegida por escopo mínimo, token privado e transporte simulado; escritas/renovações bloqueadas.
 
 ## Parcial / pendente
-- **Entrega 1.4.43:** produção confirmada em 10/12/2026 nos dois painéis, pacote oficial com versão e SHA-256 conferidos. Passaram 271 testes internos e 27 de navegador no Node 20.20.2. Faltam pareamento e homologação física da reabertura e dos comandos comercial e de gestão.
+- **Entrega 1.4.43:** produção confirmada em 10/12/2026 nos dois painéis, pacote oficial com versão e SHA-256 conferidos. Passaram 271 testes internos e 27 de navegador no Node 20.20.2. Após o pareamento, a conexão persistiu ao fechar e reabrir o painel. Pendentes apenas os testes físicos dos comandos comercial e de gestão.
 - **Boot PM2/WhatsApp:** observar próximo reinício real e confirmar que processos restaurados não reiniciam, sessões seguem conectadas e não há disputa por sessão. Não apagar sessão nem reiniciar processos para diagnóstico sem evidência e procedimento coordenado.
 - **Aura/Sigma:** API real ainda depende de contratação/ativação e token salvo pelo operador no cofre da instalação com apenas `me.read`, `customers.read`, `servers.read`, `packages.read`. Homologar leitura em assinatura autorizada. Criação/renovação, vínculo por ID, reconciliação de timeout, homologação de pacote/telas/vencimento/créditos e webhooks ainda não estão implementados/habilitados; nunca usar REST genérica para renovar.
 - **Indicações:** definir e salvar edição/validade no painel antes de novos bônus/envios. Reserva incerta requer revisão manual; não repetir automaticamente. Origem de registros legados não deve ser presumida.
