@@ -1,7 +1,7 @@
 # Contexto operacional atual
 
 ## Projeto e versão
-- Projeto Julian Play, automação de atendimento e gestão via WhatsApp; repositório `D:\julian-play`, branch principal `main`, Node.js 20. Versão atual: **1.4.42** (`package.json`).
+- Projeto Julian Play, automação de atendimento e gestão via WhatsApp; repositório `D:\julian-play`, branch principal `main`, Node.js 20. Versão atual: **1.4.43** (`package.json`).
 - Dois modos compartilham código: servidor Windows (`Julianelli-CP`) e instalação local do cliente. O Painel Mestre provisiona instalações isoladas. Perfis: Mestre, administrador, comercial no servidor e cliente local.
 - Perfil deriva principalmente de `LICENSE_ROLE`, `LICENSE_CUSTOMER_NAME` e `JULIAN_PLAY_APP_NAME`; autorização de administrador usa a regra central `instalacaoAdministrador()`.
 
@@ -24,6 +24,6 @@
 - Aura/Sigma permanece somente consulta e requer contratação/credencial privada com escopos mínimos para homologação real. Nenhuma escrita, renovação ou vínculo automático está habilitado; ver auditoria.
 
 ## Estado para retomada
-- Entrega atual em código: 1.4.42, “Enviar pelo robô” no histórico para confirmação de renovação de pagamento aprovado. Validação integral registrada: 268 testes internos e 27 de navegador, Node 20.20.2; comprovante DPAPI de 48h e pacote assinado/ZIP conferidos. **Deploy está pendente**; conferir vigência/compatibilidade do comprovante antes de `main`/deploy.
+- Candidato 1.4.43 pendente de entrega. Preserva o perfil WhatsApp ao receber logout e evita reinício automático após reconexão. Inclui a confirmação de renovação pelo robô no histórico, da 1.4.42 ainda pendente de deploy.
 - Após deploy, validar `/ready` e os dois painéis; operador envia somente pelo histórico desejado, com WhatsApp conectado. Nenhum envio real foi feito na validação.
 - Pendências adicionais vigentes: confirmar correção de boot PM2 no próximo reinício real; homologar consulta Aura/Sigma após contratação e token mínimo. Não habilitar escritas.

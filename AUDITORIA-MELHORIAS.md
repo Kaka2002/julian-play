@@ -1,6 +1,7 @@
 # Auditoria de melhorias
 
 ## Implementado
+- **1.4.43 — recuperação do WhatsApp:** evento LOGOUT preserva o perfil local. O monitor usa o estado recém-verificado antes de recuperar a conexão. Administrador, comercial e local, sem migração.
 - **1.4.42 — confirmação de renovação pelo robô no histórico.** Pagamento aprovado com confirmação pendente pode ser enviado pelo WhatsApp conectado; envio simultâneo do mesmo pagamento é bloqueado no processo. Impacto: administrador, comerciais do servidor e instalação local; Mestre sem mudança funcional. Preserva pagamentos, contratos, vencimentos, anexos, configurações, sessões e backups; sem migração. Operador aciona manualmente no histórico após deploy. Validação integral registrada: 268 internos + 27 navegador, Node 20.20.2; pacote assinado e ZIP conferidos; nenhum envio real.
 - **1.4.41 — confirmação após baixa manual:** registra renovação e tenta confirmar por WhatsApp; falha/desconexão mantém mensagem não enviada. Histórico permite abrir texto para revisão manual. Mesmos perfis, dados preservados, sem migração. Validado integralmente: 267 internos + 27 navegador.
 - **1.4.40 — dashboard:** três vencimentos por página e botão voltar ao topo. Administrador/comercial/local; sem mudança de dados ou Mestre. Validado integralmente: 267 internos + 27 navegador.
@@ -11,7 +12,7 @@
 - **Aura/Sigma (1.4.21):** consulta protegida por escopo mínimo, token privado e transporte simulado; escritas/renovações bloqueadas.
 
 ## Parcial / pendente
-- **Entrega 1.4.42:** deploy oficial pendente. Revalidar que comprovante DPAPI permanece íntegro, vigente e corresponde ao candidato, dependências e Node antes de publicar. Depois: verificar `/ready`, painéis Mestre/administrador e pacote recriado; ação manual de envio permanece com operador.
+- **Entrega 1.4.43:** 271 testes internos e 27 de navegador aprovados no Node 20.20.2, com comprovante DPAPI e ZIP conferido com assinatura de teste. Pendentes: deploy, pacote oficial e homologação física dos comandos comercial e de gestão e da reabertura do painel.
 - **Boot PM2/WhatsApp:** observar próximo reinício real e confirmar que processos restaurados não reiniciam, sessões seguem conectadas e não há disputa por sessão. Não apagar sessão nem reiniciar processos para diagnóstico sem evidência e procedimento coordenado.
 - **Aura/Sigma:** API real ainda depende de contratação/ativação e token salvo pelo operador no cofre da instalação com apenas `me.read`, `customers.read`, `servers.read`, `packages.read`. Homologar leitura em assinatura autorizada. Criação/renovação, vínculo por ID, reconciliação de timeout, homologação de pacote/telas/vencimento/créditos e webhooks ainda não estão implementados/habilitados; nunca usar REST genérica para renovar.
 - **Indicações:** definir e salvar edição/validade no painel antes de novos bônus/envios. Reserva incerta requer revisão manual; não repetir automaticamente. Origem de registros legados não deve ser presumida.

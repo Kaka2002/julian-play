@@ -484,6 +484,8 @@ async function verificarWhatsAppInteligente(config, agora, statusWhatsApp = {}, 
 
     if (typeof controles.verificarSaudeWhatsApp === 'function') {
         const saude = await controles.verificarSaudeWhatsApp();
+        statusAtual = controles.getStatusWhatsApp?.() ?? statusAtual;
+        if (saude.estado === 'cliente_substituido') return;
         if (statusAtual.conectado && !saude.ok) {
             statusAtual = {
                 ...statusAtual,

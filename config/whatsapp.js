@@ -168,8 +168,8 @@ carregarAvisosForaHorario();
 
 class LocalAuthControlado extends LocalAuth {
     async logout() {
-        // A exclusao ocorre depois que o Chrome for encerrado para evitar EBUSY no Windows.
-        console.log('Logout recebido; limpeza da sessao sera feita de forma controlada.');
+        // A recuperacao por evento do WhatsApp Web preserva o perfil local.
+        console.log('Logout recebido; perfil local preservado.');
     }
 }
 
@@ -191,7 +191,7 @@ async function removerCacheLocal() {
     });
 }
 
-async function limparClienteDesconectado(clienteAtual, removerSessao = false) {
+async function limparClienteDesconectado(clienteAtual) {
     if (limpandoCliente) return;
 
     limpandoCliente = true;
@@ -211,20 +211,13 @@ async function limparClienteDesconectado(clienteAtual, removerSessao = false) {
         }
 
         if (client === clienteAtual) client = null;
-        await esperar(1000);
-
-        if (removerSessao) {
-            await removerSessaoLocal();
-            qrAtual = '';
-            console.log('Sessao desconectada removida. Um novo QR Code sera gerado.');
-        }
     } catch (err) {
         console.log('Erro ao limpar cliente WhatsApp desconectado:', err.message);
     } finally {
         conectado = false;
         inicializando = false;
         limpandoCliente = false;
-        statusWhatsApp = removerSessao ? 'reconectando' : 'desconectado';
+        statusWhatsApp = 'desconectado';
         agendarReconexao();
     }
 }
@@ -786,9 +779,10 @@ async function iniciarWhatsApp() {
             const clienteAtual = clienteDestaInicializacao;
             conectado = false;
             inicializando = false;
-            statusWhatsApp = reason === 'LOGOUT' ? 'limpando_logout' : 'desconectado';
+            qrAtual = '';
+            statusWhatsApp = 'desconectado';
             console.log('Desconectado:', reason);
-            limparClienteDesconectado(clienteAtual, reason === 'LOGOUT').catch((err) => {
+            limparClienteDesconectado(clienteAtual).catch((err) => {
                 console.log('Falha na limpeza apos desconexao:', err.message);
             });
         });
@@ -999,6 +993,7 @@ async function verificarSaudeWhatsApp() {
 }
 
 async function recuperarWhatsAppAutomaticamente({ limparSessao = false, motivo = 'recuperacao automatica' } = {}) {
+    if (conectado) return { status: 'ignorado', motivo: 'WhatsApp ja conectado' };
     if (inicializando && Date.now() - inicializacaoIniciadaEm < Math.max(AUTH_TIMEOUT_MS, PROTOCOL_TIMEOUT_MS, 300000) + 30000) {
         return { status: 'ignorado', motivo: 'inicializacao ainda em andamento; sessao preservada' };
     }
