@@ -24,6 +24,6 @@
 - Aura/Sigma permanece somente consulta e requer contratação/credencial privada com escopos mínimos para homologação real. Nenhuma escrita, renovação ou vínculo automático está habilitado; ver auditoria.
 
 ## Estado para retomada
-- Candidato 1.4.43 pendente de entrega. Preserva o perfil WhatsApp ao receber logout e evita reinício automático após reconexão. Inclui a confirmação de renovação pelo robô no histórico, da 1.4.42 ainda pendente de deploy.
-- Após deploy, validar `/ready` e os dois painéis; operador envia somente pelo histórico desejado, com WhatsApp conectado. Nenhum envio real foi feito na validação.
+- Produção em 10/12/2026: administrador (10001) e Mestre (9000) responderam `ready: true` na 1.4.43, commit `42883c44`. Pacote local 1.4.43 com SHA-256 conferido. Validação prévia: 271 testes internos e 27 de navegador.
+- Na conferência pós-deploy, o WhatsApp do administrador aguardava leitura do QR. Após parear pelo celular, confirmar a conexão ao reabrir o painel e testar os comandos comercial e de gestão em aparelho real.
 - Pendências adicionais vigentes: confirmar correção de boot PM2 no próximo reinício real; homologar consulta Aura/Sigma após contratação e token mínimo. Não habilitar escritas.
