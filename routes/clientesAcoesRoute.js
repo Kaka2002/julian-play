@@ -563,12 +563,13 @@ router.post('/clientes/:id/renovar', async (req, res) => {
                 mensagemRetorno = 'Renovação registrada, mas o WhatsApp não está conectado para enviar a confirmação.';
             } else {
                 try {
-                    const mensagem = montarMensagemRenovacaoConfirmada(clienteAtualizado, resultado);
+                    const mensagem = montarMensagemRenovacaoConfirmada(clienteAtualizado, resultado, true);
                     const envioWhatsApp = await enviarMensagemWhatsAppComFallback(
                         client,
                         clienteAtualizado.telefone,
                         mensagem,
-                        'Envio de renovação confirmada'
+                        'Envio de renovação confirmada',
+                        { clienteIdRenovacao: clienteAtualizado.id }
                     );
 
                     await marcarPagamentoMensagem(resultado.pagamentoId, true);
@@ -765,7 +766,7 @@ async function confirmarRenovacaoPeloHistorico(req, res) {
         if (!confirmadoPeloFinanceiro) {
             return res.redirect(`${montarUrlClienteMensagem(id, 'A mensagem fica disponível para pagamentos confirmados manualmente no Financeiro.')}#renovar`);
         }
-        const mensagem = montarMensagemRenovacaoConfirmada(cliente, pagamento);
+        const mensagem = montarMensagemRenovacaoConfirmada(cliente, pagamento, enviarPeloRobo);
         const telefone = String(cliente.telefone || '').replace(/\D/g, '');
         if (enviarPeloRobo) {
             if (!/^\d{10,15}$/.test(telefone)) {
@@ -775,7 +776,9 @@ async function confirmarRenovacaoPeloHistorico(req, res) {
             if (!client || !getStatusWhatsApp().conectado) {
                 return voltar('Conecte o WhatsApp do robô para enviar a confirmação.');
             }
-            await enviarMensagemWhatsAppComFallback(client, telefone, mensagem, 'Envio da renovação pelo histórico');
+            await enviarMensagemWhatsAppComFallback(client, telefone, mensagem, 'Envio da renovação pelo histórico', {
+                clienteIdRenovacao: cliente.id
+            });
             await marcarPagamentoMensagem(pagamento.id, true);
             return voltar('Confirmação de renovação enviada pelo robô.');
         }

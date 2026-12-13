@@ -10,6 +10,7 @@ process.env.DB_PATH = path.join(testDataDir, 'clientes.db');
 process.env.BACKUP_DIR = path.join(testDataDir, 'backups');
 process.env.NODE_ENV = 'test';
 const criarRoute = require('../routes/clientesAcoesRoute');
+const { formatarAcessoListaRenovacao } = require('../utils/helpers');
 const db = require('../database/sqlite');
 test.after(async () => {
     await db.encerrar();
@@ -103,6 +104,29 @@ function preparar(deps = {}) {
     };
 }
 
+test('confirmação do robô usa os dados IPTV da assinatura e aceita cadastros antigos', () => {
+    assert.equal(formatarAcessoListaRenovacao({
+        usuario: 'lista-teste', senha: 'senha-ficticia', usuarioApp: 'outro-login',
+        senhaApp: 'outra-senha', paineisSelecionados: '["Painel A","Painel B"]'
+    }), '\n*Usuário:* lista-teste\n*Senha:* senha-ficticia\n*Painel:* Painel A, Painel B');
+    assert.equal(formatarAcessoListaRenovacao({ paineisSelecionados: 'Painel antigo' }),
+        '\n*Usuário:* Não informado\n*Senha:* Não informada\n*Painel:* Painel antigo');
+});
+
+test('histórico do robô registra a assinatura e o resumo sem gravar as credenciais', t => {
+    const interacoes = require('../services/interacoesRoboService');
+    const { registrarEnvioDoRobo, foiTextoEnviadoPeloRobo } = require('../services/mensagensPropriasService');
+    const registrar = t.mock.method(interacoes, 'registrarInteracaoRoboSilenciosa', () => {});
+    const texto = '*Senha:* senha-ficticia';
+    registrarEnvioDoRobo('5511999999999@c.us', texto, { clienteId: 7, resumo: 'Confirmação de renovação' });
+    assert.equal(foiTextoEnviadoPeloRobo(texto), true);
+    assert.equal(registrar.mock.callCount(), 1);
+    const [registro] = registrar.mock.calls[0].arguments;
+    assert.equal(registro.clienteId, 7);
+    assert.equal(registro.resumo, 'Confirmação de renovação');
+    assert.doesNotMatch(JSON.stringify(registro), /senha-ficticia/);
+});
+
 test('histórico envia confirmação pelo robô uma vez e reutiliza o pagamento aprovado', async () => {
     const cliente = { id: 7, telefone: '5511999999999' };
     const pagamento = { id: 11, vencimentoNovo: '2027-01-07', mensagemEnviada: 0 };
@@ -123,16 +147,19 @@ test('histórico envia confirmação pelo robô uma vez e reutiliza o pagamento 
             assert.deepEqual([id, pagamentoId], [7, 11]);
             return aprovado;
         },
-        montarMensagemRenovacaoConfirmada: (cadastro, registro) => {
+        montarMensagemRenovacaoConfirmada: (cadastro, registro, enviarPeloRobo) => {
+            assert.equal(enviarPeloRobo, true);
             assert.equal(cadastro, cliente);
             assert.equal(registro, pagamento);
             return 'Renovação confirmada';
         },
         getStatusWhatsApp: () => ({ conectado }),
         getClient: () => ({}),
-        enviarMensagemWhatsAppComFallback: async (_, telefone, texto) => {
+        enviarMensagemWhatsAppComFallback: async (_, telefone, texto, descricao, opcoes) => {
             assert.equal(telefone, cliente.telefone);
             assert.equal(texto, 'Renovação confirmada');
+            assert.equal(descricao, 'Envio da renovação pelo histórico');
+            assert.deepEqual(opcoes, { clienteIdRenovacao: cliente.id });
             envios++;
             iniciarEnvio();
             await envioPendente;

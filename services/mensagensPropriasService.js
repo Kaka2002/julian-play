@@ -7,10 +7,11 @@ const TEMPO_ENVIO_MS = 60 * 1000;
 let ultimoEnvioDoRoboEm = null;
 let ultimoEnvioDoRoboPara = '';
 
-function registrarHistoricoEnvio(destino, texto) {
+function registrarHistoricoEnvio(destino, texto, clienteId) {
     try {
         const { registrarInteracaoRoboSilenciosa } = require('./interacoesRoboService');
         registrarInteracaoRoboSilenciosa({
+            clienteId,
             telefone: destino,
             destino,
             tipo: 'whatsapp',
@@ -56,12 +57,12 @@ function registrarMensagemDoRobo(message) {
     if (typeof timer.unref === 'function') timer.unref();
 }
 
-function registrarEnvioDoRobo(destino, texto) {
+function registrarEnvioDoRobo(destino, texto, { resumo = texto, clienteId = null } = {}) {
     if (!destino || !texto) return;
 
     ultimoEnvioDoRoboEm = new Date().toISOString();
     ultimoEnvioDoRoboPara = destino;
-    registrarHistoricoEnvio(destino, texto);
+    registrarHistoricoEnvio(destino, resumo, clienteId);
 
     const chave = chaveEnvio(destino, texto);
     const textoNormalizado = normalizarTexto(texto);

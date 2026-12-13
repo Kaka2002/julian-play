@@ -35,7 +35,26 @@ function isMensagemConfirmacao(texto) {
     return /^(ok|okay|blz|beleza|certo|certinho|sim|ta|tá|obrigado|obrigada|vlw|valeu|show|legal|perfeito)$/i.test(textoNormalizado);
 }
 
+function lerListaSalva(valor) {
+    if (Array.isArray(valor)) return valor.map(String);
+    if (!valor) return [];
+
+    try {
+        const lista = JSON.parse(valor);
+        return Array.isArray(lista) ?lista.map(String) : [];
+    } catch (err) {
+        return String(valor).split(',').map(item => item.trim()).filter(Boolean);
+    }
+}
+
+function formatarAcessoListaRenovacao(cliente) {
+    const paineis = lerListaSalva(cliente.paineisSelecionados).map(painel => painel.trim()).filter(Boolean);
+    return `\n*Usuário:* ${cliente.usuario || 'Não informado'}\n*Senha:* ${cliente.senha || 'Não informada'}\n*Painel:* ${paineis.join(', ') || 'Não informado'}`;
+}
+
 module.exports = {
+    formatarAcessoListaRenovacao,
+    lerListaSalva,
     delay,
     getSaudacao,
     isMensagemConfirmacao,

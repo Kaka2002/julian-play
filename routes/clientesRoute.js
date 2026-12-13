@@ -4,6 +4,7 @@ const criarPendenciasRoute = require('./pendenciasRoute');
 const criarConciliacaoFinanceiraRoute = require('./conciliacaoFinanceiraRoute');
 const criarClientesDuplicadosRoute = require('./clientesDuplicadosRoute');
 const express = require('express');
+const { formatarAcessoListaRenovacao, lerListaSalva } = require('../utils/helpers');
 const criarCatalogosRoute = require('./catalogosRoute');
 const criarPaineisRoute = require('./paineisRoute');
 const criarManutencaoBackupsRoute = require('./manutencaoBackupsRoute');
@@ -3942,18 +3943,6 @@ function campoWhatsAppComPais(valor = '', ddiSalvo = '', paisSalvo = '') {
     </label>`;
 }
 
-function lerListaSalva(valor) {
-    if (Array.isArray(valor)) return valor.map(String);
-    if (!valor) return [];
-
-    try {
-        const lista = JSON.parse(valor);
-        return Array.isArray(lista) ?lista.map(String) : [];
-    } catch (err) {
-        return String(valor).split(',').map(item => item.trim()).filter(Boolean);
-    }
-}
-
 function formatarDataHoraCurta(valor) {
     if (!valor) return '-';
     return formatarDataHoraBrasil(valor);
@@ -4844,7 +4833,8 @@ function confirmarEnvioWhatsApp(chaveEnvio, envio) {
     });
 }
 
-async function enviarMensagemWhatsAppComFallback(client, telefone, mensagem, descricao = 'Envio pelo WhatsApp') {
+async function enviarMensagemWhatsAppComFallback(client, telefone, mensagem, descricao = 'Envio pelo WhatsApp', opcoes = {}) {
+    const clienteIdRenovacao = opcoes.clienteIdRenovacao;
     const destinos = await resolverDestinosWhatsApp(client, telefone);
     let ultimoErro = null;
 
@@ -4864,18 +4854,25 @@ async function enviarMensagemWhatsAppComFallback(client, telefone, mensagem, des
             }
 
             reservarEnvioWhatsApp(chaveEnvio);
-            registrarEnvioDoRobo(destino, mensagem);
+            registrarEnvioDoRobo(destino, mensagem, clienteIdRenovacao
+                ? { resumo: descricao, clienteId: clienteIdRenovacao }
+                : undefined);
             const envio = await aguardarComTimeout(
                 enfileirarEnvio(
-                    () => client.sendMessage(destino, mensagem, {
-                        linkPreview: false,
-                        sendSeen: false,
-                        waitUntilMsgSent: true
-                    }),
+                    async () => {
+                        try {
+                            return await client.sendMessage(destino, mensagem, {
+                                linkPreview: false, sendSeen: false, waitUntilMsgSent: true
+                            });
+                        } catch (err) {
+                            if (clienteIdRenovacao) throw new Error('O WhatsApp não confirmou o envio da renovação.');
+                            throw err;
+                        }
+                    },
                     descricao,
                     {
                         proativo: true,
-                        persistencia: {
+                        persistencia: clienteIdRenovacao ? null : {
                             tipo: 'texto',
                             destino,
                             texto: mensagem,
@@ -5743,7 +5740,8 @@ Foi aplicado em seu cadastro um bônus de *${textoMeses}* no seu plano.
 Obrigado pela preferência.`;
 }
 
-function montarMensagemRenovacaoConfirmada(cliente = {}, resultado = {}) {
+function montarMensagemRenovacaoConfirmada(cliente = {}, resultado = {}, enviarPeloRobo = false) {
+    const acesso = enviarPeloRobo ? formatarAcessoListaRenovacao(cliente) : '';
     const valorPlano = resultado.valorPlano || resultado.valorTotal || '0,00';
     const valorApp = numeroMoeda(resultado.assinaturaApp);
     const detalheApp = valorApp > 0
@@ -5759,7 +5757,7 @@ Sua renovação foi registrada com sucesso.
 *Plano:* ${resultado.plano}
 *Valor do plano:* R$ ${valorPlano}${detalheApp}
 *Forma de pagamento:* ${resultado.formaPagamento}
-*Novo vencimento:* ${formatarDataHoraMensagem(resultado.vencimentoNovo)}
+*Novo vencimento:* ${formatarDataHoraMensagem(resultado.vencimentoNovo)}${acesso}
 
 Obrigado pela preferência.`;
 }

@@ -1,4 +1,6 @@
 const express = require('express');
+const { formatarAcessoListaRenovacao } = require('../utils/helpers');
+const { registrarEnvioDoRobo, registrarMensagemDoRobo } = require('../services/mensagensPropriasService');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
@@ -125,13 +127,23 @@ Sua renovação foi registrada com sucesso.
 *Plano:* ${renovacao.plano}
 *Valor do plano:* R$ ${renovacao.valorPlano || renovacao.valorTotal || '0,00'}${valorApp}
 *Forma de pagamento:* ${renovacao.formaPagamento}
-*Novo vencimento:* ${renovacao.vencimentoNovo}
+*Novo vencimento:* ${renovacao.vencimentoNovo}${formatarAcessoListaRenovacao(renovacao.cliente)}
 
 Obrigado pela preferência.`;
-                const enviado = await client.sendMessage(`${telefone}@c.us`, mensagem, {
-                    linkPreview: false, sendSeen: false, waitUntilMsgSent: true
+                const destino = `${telefone}@c.us`;
+                registrarEnvioDoRobo(destino, mensagem, {
+                    resumo: 'Confirmação de renovação após baixa manual', clienteId: renovacao.cliente.id
                 });
+                let enviado;
+                try {
+                    enviado = await client.sendMessage(destino, mensagem, {
+                        linkPreview: false, sendSeen: false, waitUntilMsgSent: true
+                    });
+                } catch {
+                    throw new Error('O WhatsApp não confirmou o envio da mensagem.');
+                }
                 if (!enviado) throw new Error('O WhatsApp não confirmou o envio da mensagem.');
+                registrarMensagemDoRobo(enviado);
             }
         });
         const mensagem = resultado.duplicado

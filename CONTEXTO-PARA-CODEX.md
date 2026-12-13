@@ -1,7 +1,7 @@
 # Contexto operacional atual
 
 ## Projeto e versão
-- Projeto Julian Play, automação de atendimento e gestão via WhatsApp; repositório `D:\julian-play`, branch principal `main`, Node.js 20. Versão atual: **1.4.43** (`package.json`).
+- Projeto Julian Play, automação de atendimento e gestão via WhatsApp; repositório `D:\julian-play`, branch principal `main`, Node.js 20. Versão atual: **1.4.44** (`package.json`).
 - Dois modos compartilham código: servidor Windows (`Julianelli-CP`) e instalação local do cliente. O Painel Mestre provisiona instalações isoladas. Perfis: Mestre, administrador, comercial no servidor e cliente local.
 - Perfil deriva principalmente de `LICENSE_ROLE`, `LICENSE_CUSTOMER_NAME` e `JULIAN_PLAY_APP_NAME`; autorização de administrador usa a regra central `instalacaoAdministrador()`.
 
@@ -24,6 +24,7 @@
 - Aura/Sigma permanece somente consulta e requer contratação/credencial privada com escopos mínimos para homologação real. Nenhuma escrita, renovação ou vínculo automático está habilitado; ver auditoria.
 
 ## Estado para retomada
+- **1.4.44 — dados da lista na confirmação de renovação.** Cadastro, baixa manual e histórico pelo robô incluem Usuário IPTV, Senha IPTV e os painéis cadastrados após o vencimento. Campos ausentes são indicados. Administrador, comercial e local. Ver auditoria para validação e entrega.
 - Produção em 10/12/2026: administrador (10001) e Mestre (9000) responderam `ready: true` na 1.4.43, commit `42883c44`. Pacote local 1.4.43 com SHA-256 conferido. Validação prévia: 271 testes internos e 27 de navegador.
 - Após o pareamento por QR, o WhatsApp continuou conectado ao fechar e reabrir o Painel Administrador. O servidor confirmou `CONNECTED`. Carlo confirmou que os comandos comercial e de gestão funcionaram no WhatsApp pelo celular.
 - Pendências adicionais vigentes: confirmar correção de boot PM2 no próximo reinício real; homologar consulta Aura/Sigma após contratação e token mínimo. Não habilitar escritas.
