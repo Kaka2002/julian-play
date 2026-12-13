@@ -2,6 +2,9 @@ name: Validacao do Julian Play
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - main
 
 concurrency:
   group: validacao-${{ github.ref }}

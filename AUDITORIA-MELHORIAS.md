@@ -1,6 +1,7 @@
 # Auditoria de melhorias
 
 ## Implementado
+- **CI no push da main:** `.github/workflows/validacao.yml` roda automaticamente na `main` e mantém o disparo manual. Primeira execução automática pendente do push.
 - **1.4.44 — dados da lista na confirmação de renovação.** Cadastro, baixa manual e histórico pelo robô usam as credenciais IPTV e os painéis da assinatura renovada. `clientesRoute.js`, `clientesAcoesRoute.js`, `pagamentosRoute.js`, `utils/helpers.js`, `mensagensPropriasService.js` e regressões em `clientes-acoes.test.js`. Histórico guarda só o resumo e o ID da assinatura. Node 20.20.2: 273 testes internos e 27 de navegador, com comprovante DPAPI. ZIP limpo com assinatura de teste e SHA-256 conferidos. Teste físico e entrega pendentes.
 - **1.4.43 — recuperação do WhatsApp:** evento LOGOUT preserva o perfil local. O monitor usa o estado recém-verificado antes de recuperar a conexão. Administrador, comercial e local, sem migração.
 - **1.4.42 — confirmação de renovação pelo robô no histórico.** Pagamento aprovado com confirmação pendente pode ser enviado pelo WhatsApp conectado; envio simultâneo do mesmo pagamento é bloqueado no processo. Impacto: administrador, comerciais do servidor e instalação local; Mestre sem mudança funcional. Preserva pagamentos, contratos, vencimentos, anexos, configurações, sessões e backups; sem migração. Operador aciona manualmente no histórico após deploy. Validação integral registrada: 268 internos + 27 navegador, Node 20.20.2; pacote assinado e ZIP conferidos; nenhum envio real.
@@ -19,7 +20,6 @@
 - **Indicações:** definir e salvar edição/validade no painel antes de novos bônus/envios. Reserva incerta requer revisão manual; não repetir automaticamente. Origem de registros legados não deve ser presumida.
 - **Comprovantes:** validar intenção explícita e assinatura correta se telefone ambíguo; nunca escolher cadastro mais recente. Arquivos manuais ficam privados, associados ao pagamento/cliente e incluídos nos backups.
 - **Lume:** integração opt-in ainda depende de configuração privada no administrador; testar serviço simulado. Ativação e envio reais só para destinatário autorizado; nunca em comerciais.
-- **Workflow GitHub `Validacao do Julian Play`:** execução completa é manual (`workflow_dispatch`); acompanhar até resultado final se acionada.
 
 ## Critério para novas entregas
 - Registrar implementação, perfis afetados, dados preservados, validações reais e ação manual nesta auditoria e em `CONTEXTO-PARA-CODEX.md`. Regras permanentes ficam em `AGENTS.md`; não duplicá-las aqui.

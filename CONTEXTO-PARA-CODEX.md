@@ -12,6 +12,7 @@
 - Pacote oficial é recriado pelo deploy bem-sucedido. ZIP externo é artefato separado, nunca Git. Chaves privadas e dados permanecem fora do repositório/pacote.
 
 ## Produção, deploy e PM2
+- O workflow `Validacao do Julian Play` roda no push da `main` e pode ser acionado manualmente. Valida testes e pacote local. O deploy oficial segue pelo PowerShell.
 - Deploy oficial no servidor: `D:\julian-play\deploy.ps1`; ele valida `origin/main`, prepara cópia isolada, faz backup, atualiza, verifica prontidão e reverte em falha; após sucesso gera pacote cliente.
 - Boot Windows: tarefa chama `D:\julian-play\start-pm2.ps1`. `pm2 resurrect` preserva processos restaurados; script inicia apenas os ausentes e salva se alterou a lista. Não reiniciar/apagar Mestre ou administrador logo após resurrect: inicializações concorrentes podem disputar a sessão WhatsApp.
 - `D:\julian-play\ecosystem.config.js` define processos e `DATA_DIR`; mantenha cada instalação isolada. Deploy mantém AMPLAYTV parada conforme configuração operacional do script.
