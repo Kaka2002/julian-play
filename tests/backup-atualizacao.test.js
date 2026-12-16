@@ -83,7 +83,8 @@ test('GitHub Actions valida o projeto sob demanda sem acessar o VPS encerrado',(
  const legado=path.join(repoRoot,'.github','workflows','deploy-vps.yml');
  const workflow=fs.readFileSync(path.join(repoRoot,'.github','workflows','validacao.yml'),'utf8');
  assert.equal(fs.existsSync(legado),false);
- assert.doesNotMatch(workflow,/^\s+(?:push|pull_request):/m);
+ assert.match(workflow,/^  push:\r?\n    branches:\r?\n      - main\r?$/m);
+ assert.doesNotMatch(workflow,/^  pull_request:/m);
  assert.match(workflow,/CRIAR-PACOTE-APP\.ps1[\s\S]*test:pacote-limpo/);
  assert.match(workflow,/workflow_dispatch:/);
  assert.match(workflow,/runs-on:\s*windows-latest/);

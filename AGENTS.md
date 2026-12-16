@@ -1,22 +1,14 @@
-# Regras permanentes do projeto
+# Regras do Projeto — Julian Play
 
-- Leia `CONTEXTO-PARA-CODEX.md` antes de trabalhar. Não documente segredos, dados de clientes ou credenciais.
-- Preserve os dois modos: servidor Windows/PM2 e instalação local. Identifique o escopo entre Painel Mestre, administrador, comercial e local.
-- Use `instalacaoAdministrador()` para permissões; nome do cliente sozinho não define perfil. Proteja ações no backend e não duplique funções centralizadas no Mestre.
-- Isole bancos, sessões e arquivos pelo `DATA_DIR`/`DB_PATH`. Defaults nunca sobrescrevem configuração existente; novas instalações não recebem dados reais nem seed de demonstração.
-- Atualizadores devem preservar banco, `.wwebjs_auth`, configuração, backups e PM2. Artefatos, `.git`, segredos e dados privados não entram no pacote do cliente.
-- WhatsApp: mantenha “digitando…” durante toda espera configurada. Para LID, resolva telefone pela associação LID/telefone do WhatsApp Web; nunca use o LID como telefone. Mudanças no fluxo exigem regressão e teste físico de comando comercial e de gestão.
-- Lume é opt-in privado no `DATA_DIR` do administrador; nunca habilitar em comerciais nem empacotar `.lume-whatsapp.json`/`.lume-whatsapp-envios`. Teste simulado; envio real só a destinatário autorizado.
-- Assinaturas podem compartilhar WhatsApp: mantenha contratos, acessos, pagamentos e vencimentos separados. Vínculo é manual, auditável e reversível; não esconda MAC coincidente. Em telefone ambíguo, exija `assinatura <id>` do mesmo contato.
-- Mídia WhatsApp só inicia cobrança para JPG/PNG/PDF com legenda explícita de comprovante PIX ou escolha solicitada de assinatura. Mídia de suporte segue atendimento; sem legenda, ignore.
-- Comprovantes manuais pertencem ao pagamento/cliente, ficam privados no `DATA_DIR`/`DB_PATH` e nos backups. Anexar/remover não altera finanças/envios. Validar conteúdo, limites, sessão e CSRF; preservar bytes, idempotência, auditoria e limpeza na anonimização. Nunca usar comprovante real em Git, log, pacote ou fixture.
-- Aura/Sigma: escopo mínimo e token no cofre da instalação; consulta não habilita escrita e renovação nunca usa REST genérica. Escritas futuras exigem vínculo por ID, reconciliação após timeout e homologação de pacote, telas, vencimento e créditos. Teste real somente com assinatura autorizada.
-- Indicações: edição e validade explícitas, verificadas no backend em cadastro/crédito/envio/retomada. Não retirar bônus conquistado nem misturar edições. Reserve persistentemente celular normalizado por edição; envio incerto não se repete automaticamente. Não invente origem de legado.
-- Versione: após patch 100, incremente o número intermediário e zere patch (1.3.100 → 1.4.0). Mudança relevante atualiza contexto e auditoria na mesma entrega; só altere estas regras se criar regra permanente.
-- JS: `node --check <arquivo.js>`. PowerShell: validar parse. Configuração inicial: banco novo e teste de precedência de valores existentes. Permissão: validar os quatro perfis.
-- Produção Windows: deploy oficial por `D:\julian-play\deploy.ps1` após candidato validado em `main`; ele prepara isolamento, backup, preservação, prontidão, rollback e recria pacote local.
-- Boot: `start-pm2.ps1` executa `pm2 resurrect`, mantém processos online e só inicia ausentes; nunca apagar/reiniciar Mestre ou administrador logo após resurrect (risco de disputa/logout WhatsApp).
-- Entrega antes de publicar: código/versão/docs coerentes; `npm run test:entrega` no Node principal do workflow, suites internas e navegador, pacote e ZIP conferidos. Reutilize apenas comprovante DPAPI íntegro, vigente (48h) e do mesmo código/dependências/Node; nunca ignore falhas ou emita de testes parciais.
-- No Windows de produção, rode teste pesado em baixa prioridade e monitore painéis. Em lentidão persistente, pare apenas a árvore isolada de testes; não reinicie serviços nem distribua fontes sem aprovação integral. Relate observações sem atribuir causa não comprovada.
-- Workflow GitHub `Validacao do Julian Play` roda automaticamente no push da `main` e aceita acionamento manual (`workflow_dispatch`). Acompanhe a execução da entrega até o fim e informe se a API impedir confirmação. Evite acionar manualmente para o mesmo commit já validado.
-- Arquivos de trabalho do Julian Play ficam em `D:\julian-play`; rascunhos privados em `.codex`, sem cópias de desenvolvimento em C:. Dados/chaves ficam nos `DATA_DIR` isolados. Não versionar `.codex/validacoes`, `ENVIAR_AO_CLIENTE.zip` ou `julian-play-app.zip`.
+- Leia `CONTEXTO-PARA-CODEX.md` antes de alterar o projeto. Para publicação, leia `PUBLICACAO.md`.
+- Windows/PM2 e instalação local são isolados. Perfis Mestre, Administrador, Comercial e Local. Admin usa exclusivamente `instalacaoAdministrador()`; proteja ações no backend sem duplicar funções do Mestre.
+- Isole bancos, sessões e anexos por `DATA_DIR` e `DB_PATH`. Preserve configurações existentes; instalações novas não recebem dados reais ou seed.
+- Nunca versione segredos, dados de clientes, arquivos privados, `.codex/validacoes` ou pacotes de entrega.
+- WhatsApp mantém “digitando...” durante a espera. Resolva LID pelo mapeamento real do WhatsApp Web. Alterações exigem regressão e teste físico comercial e de gestão.
+- Isole contratos, pagamentos e vencimentos por assinatura. Telefone ambíguo exige `assinatura <id>`. Cobrança por mídia exige JPG/PNG/PDF com legenda explícita de PIX ou seleção solicitada. Ignore mídia sem legenda.
+- Guarde comprovantes manuais no `DATA_DIR` privado e nos backups. Lume é opt-in privado apenas no Admin; não habilite em comerciais nem empacote `.lume-whatsapp*`. Envio real exige destinatário autorizado.
+- Aura/Sigma permanece somente leitura, com escopos mínimos no cofre. Escritas, renovações e REST genérica bloqueadas.
+- Valide edição e validade de indicações no backend. Preserve bônus conquistados, separe edições e não repita envios incertos automaticamente.
+- Valide JavaScript com `node --check` e a sintaxe PowerShell. Após patch 100, incremente a versão intermediária e zere o patch.
+- Execute testes de entrega, geração de ZIP e deploy quando solicitados. Siga `PUBLICACAO.md`.
+- Não reinicie produção durante testes. Após `pm2 resurrect`, inicie apenas processos ausentes; não reinicie Mestre/Admin imediatamente.

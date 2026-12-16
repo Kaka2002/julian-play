@@ -7,14 +7,47 @@ on:
       - main
 
 concurrency:
-  group: validacao-${{ github.ref }}
-  cancel-in-progress: true
+  group: validacao-${{ github.sha }}
+  cancel-in-progress: false
 
 permissions:
   contents: read
 
 jobs:
+  verificar_validacao:
+    name: Verificar validacao anterior
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+    outputs:
+      executar: ${{ steps.verificar.outputs.executar }}
+    steps:
+      - name: Procurar testes e pacote aprovados para este commit
+        id: verificar
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          repositorio="repos/$GITHUB_REPOSITORY"
+          execucoes=$(gh api --method GET "$repositorio/actions/workflows/validacao.yml/runs" \
+            -f head_sha="$GITHUB_SHA" -f status=success -F per_page=100 \
+            --paginate --jq '.workflow_runs[].id')
+
+          for execucao in $execucoes; do
+            aprovado=$(gh api "$repositorio/actions/runs/$execucao/jobs" \
+              --jq 'any(.jobs[]; .name == "Testes e pacote local" and .conclusion == "success")')
+            if [[ "$aprovado" == true ]]; then
+              echo "executar=false" >> "$GITHUB_OUTPUT"
+              echo "Testes e pacote ja aprovados para este commit na execucao $execucao."
+              exit 0
+            fi
+          done
+
+          echo "executar=true" >> "$GITHUB_OUTPUT"
+
   testes:
+    needs: verificar_validacao
+    if: needs.verificar_validacao.outputs.executar == 'true'
     name: Testes e pacote local
     runs-on: windows-latest
     timeout-minutes: 30

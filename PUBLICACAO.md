@@ -1,0 +1,22 @@
+# Publicação oficial — Julian Play
+
+1. Confira versão em `package.json`, lockfile e referências da entrega. Após patch 100, incremente a versão intermediária e zere o patch. Atualize contexto e auditoria com comportamento, testes e pendências.
+2. Confira `git status`, revise o diff e execute `git diff --check`. Valide a sintaxe dos arquivos alterados.
+3. Use Node 20.20.2 e execute `npm run test:entrega`. A suíte instala dependências em área isolada e executa testes internos e de navegador. Em produção, use baixa prioridade para testes pesados, preservando os serviços.
+4. Reutilize o comprovante DPAPI somente se íntegro, com menos de 48 horas e compatível com código, dependências e ambiente. O validador exige o mesmo usuário Windows. Se inválido ou vencido, repita a suíte sem ignorar falhas.
+5. Gere o pacote limpo pelo fluxo oficial de entrega. Confira a ausência de `.git`, bancos, sessões, backups, credenciais e arquivos privados. Confira SHA-256 do ZIP e o manifesto assinado. Guarde o pacote em `entrega-cliente-local` fora do Git.
+6. Faça commit dos arquivos revisados e push na `main`. Acompanhe `Validacao do Julian Play` até conclusão para o mesmo SHA. Não dispare manualmente se já estiver em execução ou aprovado. Não prossiga com falha ou cancelamento.
+7. No PowerShell do servidor, execute `D:\julian-play\deploy.ps1`. O fluxo valida `origin/main`, faz backup, atualiza, verifica prontidão e reverte em falha. Confira Mestre 9000, Admin 10001, WhatsApp e pacote oficial.
+8. Preserve sessões no boot. Após `pm2 resurrect`, não reinicie Mestre/Admin imediatamente. Registre resultados confirmados e faça a conferência física pendente.
+
+## Saída final obrigatória de publicação
+
+Libere comandos somente após `npm run test:entrega` no Node 20.20.2 terminar sem erros e o DPAPI estar autenticado, vigente e compatível com as fontes. Inclua `PUBLICACAO.md` atualizado no commit da entrega.
+
+Apresente os comandos PowerShell para execução manual em `D:\julian-play`, numerados nesta ordem, um por linha. Substitua os arquivos e a mensagem pelos valores reais da entrega. Confirme que a CI concluiu com sucesso antes do deploy.
+
+1. Commit — `git add -- <arquivos>; if ($LASTEXITCODE -eq 0) { git commit -m "<mensagem>" }`
+2. Push — `git push origin main`
+3. Conferir CI — `gh run list --workflow validacao.yml --commit (git rev-parse HEAD) --limit 5`
+4. Deploy oficial — `& D:\julian-play\deploy.ps1`
+5. Criação do ZIP de entrega — `& D:\julian-play\entrega-cliente-local\USO_INTERNO_NAO_ENVIAR\CRIAR-PACOTE-APP.ps1`
