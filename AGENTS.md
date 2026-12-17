@@ -12,3 +12,8 @@
 - Valide JavaScript com `node --check` e a sintaxe PowerShell. Após patch 100, incremente a versão intermediária e zere o patch.
 - Execute testes de entrega, geração de ZIP e deploy quando solicitados. Siga `PUBLICACAO.md`.
 - Não reinicie produção durante testes. Após `pm2 resurrect`, inicie apenas processos ausentes; não reinicie Mestre/Admin imediatamente.
+
+## Proteção inviolável do Windows
+- Prepare e teste migração e snapshot exclusivamente em clone isolado, com scripts inativos. Nunca mova, altere ou pare código ativo, configurações, bancos, sessões, serviços ou processos de produção durante a preparação.
+- Antes de qualquer execução de snapshot, migração, troca, restauração, deploy ou intervenção no Windows ativo, pergunte e obtenha autorização explícita e específica do usuário. Autorização de teste ou publicação de fontes não autoriza tocar na produção.
+- Use apenas cópia privada para checkpoint e importação. Nunca rode os scripts Linux no Windows ou WSL. Nunca execute o snapshot real durante validações.

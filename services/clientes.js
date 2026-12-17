@@ -701,12 +701,18 @@ async function listarClientesAtivosComerciais() {
     );
 }
 
+function consultarLista(sql, params) {
+    return db.ready.then(() => new Promise((resolve, reject) => {
+        db.all(sql, params, (err, rows) => err ? reject(err) : resolve(rows));
+    }));
+}
+
 async function atualizarStatusAutomaticoClientes() {
     const agora = agoraSaoPauloISO();
     // A consulta da lista não deve disputar a trava de escrita quando nenhum
     // vencimento mudou de estado. As condições das atualizações são repetidas
     // no SELECT e no UPDATE para preservar a validação no momento da gravação.
-    const mudancas = await buscarUm(`SELECT
+    const [mudancas] = await consultarLista(`SELECT
         SUM(CASE WHEN (status IN ('ativo', 'teste') OR (status = 'pendente' AND (plano IS NULL OR plano NOT LIKE '%Teste%'))) AND datetime(replace(COALESCE(NULLIF(dataVencimento, ''), vencimento || 'T23:59:59'), 'T', ' ')) < datetime(replace(?, 'T', ' ')) THEN 1 ELSE 0 END) AS expirar,
         SUM(CASE WHEN status = 'expirado' AND datetime(replace(COALESCE(NULLIF(dataVencimento, ''), vencimento || 'T23:59:59'), 'T', ' ')) >= datetime(replace(?, 'T', ' ')) THEN 1 ELSE 0 END) AS ativar
         FROM clientes WHERE status IN ('ativo', 'pendente', 'teste', 'expirado') AND vencimento IS NOT NULL AND vencimento != ''`, [agora, agora]);
@@ -734,7 +740,7 @@ async function atualizarStatusAutomaticoClientes() {
     );
 }
 
-async function listarClientes(filtros = {}) {
+async function listarClientes(filtros = {}, paginacao = null) {
     await atualizarStatusAutomaticoClientes();
 
     const busca = limparTexto(filtros.busca);
@@ -783,6 +789,31 @@ async function listarClientes(filtros = {}) {
         where.push("statusAvisoBonus = 'aplicado'");
     }
 
+    if (paginacao) {
+        const renovacao = limparTexto(filtros.renovacao);
+        // Datas ISO sem hora são UTC em new Date(). Com hora sem offset são locais.
+        const valor = "COALESCE(NULLIF(dataVencimento, ''), vencimento)";
+        const dia = `date(${valor}, CASE WHEN length(${valor}) = 10 OR upper(substr(${valor},-1)) = 'Z'
+            OR substr(${valor},-6,1) IN ('+', '-') THEN 'localtime' ELSE '+0 days' END)`;
+        const hoje = "date('now','localtime')";
+        if (renovacao === 'hoje') where.push(`${dia} = ${hoje}`);
+        if (renovacao === 'tres_dias') where.push(`${dia} BETWEEN ${hoje} AND date('now','localtime','+3 days')`);
+        if (renovacao === 'teste_vencido') where.push(`plano LIKE '%Teste%' AND ${dia} < ${hoje}`);
+        const filtro = where.length ? 'WHERE ' + where.join(' AND ') : '';
+        const [{ total }] = await consultarLista(`SELECT COUNT(*) AS total FROM clientes ${filtro}`, params);
+        const { porPagina } = paginacao;
+        const totalPaginas = Math.max(1, Math.ceil(total / porPagina));
+        const pagina = Math.min(totalPaginas, Math.max(1, paginacao.pagina));
+        const itens = total ? await consultarLista(
+            `SELECT id, nome, telefone, ddiTelefone, paisTelefone, origem, indicadoPor, nascimento,
+                bonusMeses, tags, plano, horasTeste, diasContrato, valorPlano, dataInicio,
+                dataVencimento, vencimento, appsInstalados, validadeApp, dataValidadeApp,
+                appInstalado, dispositivosSelecionados, status
+             FROM clientes ${filtro} ORDER BY nome COLLATE NOCASE, id LIMIT ? OFFSET ?`,
+            [...params, porPagina, (pagina - 1) * porPagina]
+        ) : [];
+        return { itens, total, pagina, totalPaginas, porPagina };
+    }
     const limite = Number(filtros.limite || 0);
     const limiteSql = limite > 0 ? 'LIMIT ?' : '';
     if (limite > 0) params.push(limite);

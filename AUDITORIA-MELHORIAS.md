@@ -1,5 +1,7 @@
 # Auditoria de melhorias — Julian Play
 
+- 1.4.48. Clone independente no disco C, baixa prioridade, Node 20.20.2. npm run test:entrega aprovou 288 internos e 29 de navegador. DPAPI renovado e confirmado contra 283 fontes. Consulta com 3.000 registros fictícios em 2,3 ms e GET autenticado com HTML em 76,5 ms no cenário E2E separado. Bash -n, node --check, Windows PowerShell 5.1 e git diff --check aprovados. Sem garantia de tempo em produção. Pendem homologação Ubuntu x64/ARM64, ensaio completo de restauração, testes físicos comercial e gestão, CI e deploy autorizado. Nunca execute o snapshot preliminar ou trate cópia em curso como backup validado.
+
 - 1.4.47. Regressão de parada presa com PID reutilizado e arquivo PID obsoleto aprovada. Entrega local no Node 20.20.2 com 282 testes internos e 28 de navegador. Após o rollback anterior, Mestre e Admin recuperados com prontidão em duas leituras e PIDs compatíveis com as portas. Identificação das duas árvores confirmada por leitura em Windows PowerShell administrativo. Pendem CI e deploy desta versão.
 
 - 1.4.46, CI 50095624149 aprovada para `b837ebf1`. Erro de leitura do atualizador reproduzido no Windows PowerShell 5.1 antes da parada. Correção local aprovada no Node 20.20.2 por `npm run test:entrega` com 281 testes internos, incluindo análise dos três scripts completos, e 28 de navegador. DPAPI confirmado para 274 fontes. Pendem nova CI, deploy, boot real e conferência física.

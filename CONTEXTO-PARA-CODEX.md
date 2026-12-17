@@ -1,5 +1,11 @@
 # Contexto operacional — Julian Play
 
+## 1.4.48 — Lista de clientes e preparação Ubuntu
+
+- Clone separado. A rota /clientes/todos usa contagem, ordenação estável por nome e ID, limite e deslocamento no SQLite. Carrega só campos da tabela e mantém filtros e ações. Serviços de exportação conservam a lista inteira. Referências em services/clientes.js, database/sqlite.js, routes/clientesRoute.js e tests/migracao-linux.test.js.
+- Scripts inativos para Ubuntu ARM64/x64, importação privada e snapshot VSS. Proteção do Windows em AGENTS.md. O script revisado só faz checkpoint na cópia e exige autorização. Procedimentos e limites em MIGRACAO-LINUX.md.
+- Incidente anterior à trava. Login local e externo expiraram apesar da prontidão e de quatro conexões do túnel. O PM2 forçou o encerramento do Admin após 30 s. Login externo voltou e WhatsApp reconectou sem QR. Houve disputa de disco. O log de navegação interrompida por si só não identifica a causa. Não executar a versão preliminar do snapshot.
+
 ## 1.4.47 — Parada antes do backup
 
 - A CI da 1.4.46 aprovou `fffd53ae`. O deploy e a reversão bloquearam a troca de arquivos após a parada incompleta do Admin. O atualizador da 1.4.47 registra PID, criação e descendentes Node/Chrome do titular de cada porta antes da parada. Confere novamente a identidade antes do encerramento forçado, remove o PID obsoleto da instância e consulta PM2 e ouvintes antes do backup.

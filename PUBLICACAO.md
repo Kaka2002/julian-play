@@ -25,3 +25,7 @@ Apresente os comandos PowerShell para execução manual em `D:\julian-play`, num
 3. Conferir CI — `gh run watch (gh run list --workflow validacao.yml --commit (git rev-parse HEAD) --limit 1 --json databaseId --jq '.[0].databaseId') --exit-status`
 4. Deploy oficial — `& D:\julian-play\deploy.ps1`
 5. Criação do ZIP de entrega — `& D:\julian-play\entrega-cliente-local\USO_INTERNO_NAO_ENVIAR\CRIAR-PACOTE-APP.ps1`
+
+## Entrega isolada 1.4.48
+
+Execute a validação e o commit no clone independente. Nos comandos manuais, após o prefixo padrão, use Set-Location no clone para commit, push e CI. No servidor, exija autorização explícita separada antes de qualquer alteração. Confira arquivos não rastreados que coincidam com os novos arquivos da entrega. Preserve-os fora do checkout antes do deploy autorizado. O comprovante DPAPI pertence ao clone e ao mesmo usuário. A cópia do comprovante para o validador do servidor exige autorização. O deploy verifica as fontes de origin/main e refaz os testes quando necessário. Consulte MIGRACAO-LINUX.md.

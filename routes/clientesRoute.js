@@ -8742,8 +8742,8 @@ function autoAtualizarPaginaScript(intervaloMs = CLIENTES_AUTO_REFRESH_MS) {
     </script>`;
 }
 
-function listaClientes({ clientes, busca, status, origem, tag, renovacao, bonus, porPagina, paginacaoClientes }) {
-    const totalClientes = paginacaoClientes?.total ?? clientes.length;
+function listaClientes({ busca, status, origem, tag, renovacao, bonus, porPagina, paginacaoClientes }) {
+    const { itens: clientes, total: totalClientes } = paginacaoClientes;
     const urlExportar = montarUrlComFiltros('/clientes/exportar.csv', { busca, status, origem, tag, renovacao, bonus });
 
     return `<section class="page-title">
@@ -10487,18 +10487,17 @@ router.post('/indicacoes/:id/cancelar', async (req, res) => {
     }
 });
 
-router.get('/clientes/todos', async (req, res) => {
+router.get('/clientes/todos', responderPagina(async (req, res) => {
     desativarCache(res);
     const { busca, status, origem, tag, renovacao, bonus, porPagina } = filtrosClientesQuery(req.query);
     const pagina = paginaAtual(req.query.pagina);
-    const todosClientes = await listarClientes({ busca, status, origem, tag, renovacao, bonus });
-    const paginacaoClientes = paginarItens(todosClientes, pagina, porPagina || CLIENTES_POR_PAGINA);
+    const paginacaoClientes = await listarClientes({ busca, status, origem, tag, renovacao, bonus }, { pagina, porPagina });
+    if (res.destroyed) return;
     const mensagem = req.query.mensagem || '';
 
     await renderizar(res, {
         titulo: 'Clientes',
         conteudo: listaClientes({
-            clientes: paginacaoClientes.itens,
             busca,
             status,
             origem,
@@ -10511,7 +10510,7 @@ router.get('/clientes/todos', async (req, res) => {
         mensagem,
         ativo: 'clientes'
     });
-});
+}));
 
 router.use(criarAtendimentosRoute({
     desativarCache,

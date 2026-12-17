@@ -268,7 +268,7 @@ app.use('/', qrRoute);
 const PORT = process.env.PORT || 10000;
 const whatsappDesativado = process.env.DISABLE_WHATSAPP === '1';
 
-const server = app.listen(PORT, async () => {
+const server = app.listen(PORT, ...(process.platform === 'linux' && process.env.JULIAN_BIND_HOST === '127.0.0.1' ? ['127.0.0.1'] : []), async () => {
     console.log(`Monitor na porta ${PORT}`);
     // O PM2 usa este sinal apenas para saber que o processo HTTP foi iniciado.
     // A prontidao do banco continua sendo verificada pela rota /ready.

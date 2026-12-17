@@ -621,6 +621,12 @@ function migrarCobrancasPix(done) {
 }
 
 function migrarTelefoneDuplicado(done) {
+    function criarIndices() {
+        db.run('CREATE INDEX IF NOT EXISTS idx_clientes_telefone ON clientes(telefone)', () => {
+            db.run('CREATE INDEX IF NOT EXISTS idx_clientes_nome ON clientes(nome COLLATE NOCASE, id)', () => done());
+        });
+    }
+
     db.get("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'clientes'", (err, tabela) => {
         if (err) {
             console.error('Erro ao verificar tabela clientes:', err);
@@ -632,7 +638,7 @@ function migrarTelefoneDuplicado(done) {
 
         if (!temTelefoneUnico) {
             db.run('DROP INDEX IF EXISTS idx_clientes_telefone', () => {
-                db.run('CREATE INDEX IF NOT EXISTS idx_clientes_telefone ON clientes(telefone)', () => done());
+                criarIndices();
             });
             return;
         }
@@ -701,7 +707,7 @@ function migrarTelefoneDuplicado(done) {
             `);
             db.run('DROP TABLE clientes_backup_unico');
             db.run('DROP INDEX IF EXISTS idx_clientes_telefone');
-            db.run('CREATE INDEX IF NOT EXISTS idx_clientes_telefone ON clientes(telefone)', () => done());
+            criarIndices();
         });
     });
 }

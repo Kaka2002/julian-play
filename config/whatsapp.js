@@ -1,6 +1,7 @@
-﻿const fs = require('fs');
+const fs = require('fs');
 const path = require('path');
 const chromium = require('@sparticuz/chromium');
+const detectarChromiumLinux = require('./chromiumLinux');
 const { Client, LocalAuth } = require('whatsapp-web.js');
 const { instalarCompatibilidadeMidia } = require('../services/compatibilidadeMidiaService');
 const { limparPerfil, comPrazo, supervisionar } = require('./saudeNavegador');
@@ -242,11 +243,15 @@ async function obterExecutablePath() {
         throw new Error('Google Chrome nao encontrado. Instale o Chrome ou defina PUPPETEER_EXECUTABLE_PATH.');
     }
 
+    if (process.platform === 'linux') {
+        const sistema = detectarChromiumLinux();
+        if (sistema) return sistema;
+    }
     return chromium.executablePath();
 }
 
 function obterPuppeteerArgs() {
-    const argsBase = process.platform === 'win32' ? [] : chromium.args;
+    const argsBase = process.platform === 'win32' || (process.platform === 'linux' && detectarChromiumLinux()) ? [] : chromium.args;
 
     return [
         ...argsBase,

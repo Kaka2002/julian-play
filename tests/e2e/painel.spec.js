@@ -501,3 +501,15 @@ test('Dashboard atualiza em silêncio na segunda página sem perder rolagem, má
     await page.locator('.money-visibility-toggle').click();
     await expect(page.locator('.revenue-total')).not.toContainText('***');
 });
+
+test('Lista autenticada devolve HTML em menos de 500 ms no ambiente isolado', async ({ page }) => {
+    await autenticar(page);
+    const inicio = performance.now();
+    const resposta = await page.request.get('/clientes/todos');
+    const html = await resposta.text();
+    const tempo = performance.now() - inicio;
+    expect(resposta.status()).toBe(200);
+    expect(html).toContain('id="clientes-resultados"');
+    console.log('GET /clientes/todos com HTML em ' + tempo.toFixed(1) + ' ms');
+    expect(tempo).toBeLessThan(500);
+});
