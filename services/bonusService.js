@@ -1,5 +1,4 @@
 const db = require('../database/sqlite');
-const sqlite3 = require('sqlite3');
 
 const ORIGENS = {
     campanha_amizade_presente: 'Amizade que vale presente — 1 mês de bônus',
@@ -11,10 +10,7 @@ const ORIGENS = {
 
 async function comTransacaoBonus(acao) {
     await db.ready;
-    const conexao = await new Promise((resolve, reject) => {
-        const banco = new sqlite3.Database(db.dbPath, erro => erro ? reject(erro) : resolve(banco));
-    });
-    conexao.configure('busyTimeout', 5000);
+    const { banco: conexao, fechar } = await db.abrirIsolada();
     const run = (sql, params = []) => new Promise((resolve, reject) => conexao.run(sql, params, function(err) {
         err ? reject(err) : resolve({ id: this.lastID, changes: this.changes });
     }));
@@ -29,7 +25,7 @@ async function comTransacaoBonus(acao) {
     } catch (erro) {
         if (iniciou) await run('ROLLBACK');
         throw erro;
-    } finally { await new Promise(resolve => conexao.close(resolve)); }
+    } finally { await fechar(); }
 }
 
 async function listarHistoricoBonus(clienteId) {

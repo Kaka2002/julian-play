@@ -44,11 +44,7 @@ async function criarRendimentoMercadoPagoSeAusente(dados, identificador, arquivo
     const ids = [...new Set([String(identificador), ...anteriores.map(String)])];
     if (!ids[0] || !arquivo) throw new Error('Importacao sem identificador ou relatorio.');
     if (await buscarUm('SELECT id FROM rendimentos_mercado_pago_importados WHERE identificadorExterno=?', [ids[0]])) return null;
-    const sqlite3 = require('sqlite3');
-    const conexao = await new Promise((ok, no) => {
-        const c = new sqlite3.Database(db.dbPath, sqlite3.OPEN_READWRITE, e => e ? no(e) : ok(c));
-    });
-    conexao.configure('busyTimeout', 5000);
+    const { banco: conexao, fechar } = await db.abrirIsolada();
     const run = (sql, params=[]) => new Promise((ok,no) => conexao.run(sql,params,function(e){ e ? no(e) : ok({id:this.lastID,changes:this.changes}); }));
     const get = (sql, params=[]) => new Promise((ok,no) => conexao.get(sql,params,(e,row)=>e?no(e):ok(row)));
     let aberta = false;
@@ -69,7 +65,7 @@ async function criarRendimentoMercadoPagoSeAusente(dados, identificador, arquivo
     } catch (erro) {
         if(aberta) await run('ROLLBACK');
         throw erro;
-    } finally { await new Promise(ok=>conexao.close(ok)); }
+    } finally { await fechar(); }
 }
 
 async function atualizarRendimentoFinanceiro(id, dados = {}, responsavel = '') {

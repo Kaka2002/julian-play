@@ -29,7 +29,7 @@ function comparar(a, b) {
     return x.length === y.length && crypto.timingSafeEqual(x, y);
 }
 
-function desativarAtalhosGerenciadorSenhas(conteudo) {
+function desativarAtalhosGerenciadorSenhas(conteudo, fragmento = false) {
     let html = String(conteudo || '');
     const formulariosLogin = [];
     html = html.replace(/<form\b[^>]*action=["']\/login["'][^>]*>[\s\S]*?<\/form>/gi, formulario => {
@@ -42,6 +42,8 @@ function desativarAtalhosGerenciadorSenhas(conteudo) {
     });
     html = html.replace(/<!--julian-login-(\d+)-->/g, (_, indice) => formulariosLogin[Number(indice)]);
 
+    // O layout já instalou o observador. Preservar os atributos e evitar scripts duplicados.
+    if (fragmento) return html;
     const estilo = `<style id="julian-play-password-manager-style">
         [data-lastpass-icon-root], [data-lastpass-root], div[id^="__lpform_"] { display:none!important; visibility:hidden!important; pointer-events:none!important; }
         .campo-segredo-manual { -webkit-text-security:disc!important; }
@@ -147,7 +149,7 @@ function csrfMiddleware(opcoes = {}) {
             if (typeof conteudo === 'string' && (tipo.includes('text/html') || /<html|<form/i.test(conteudo))) {
                 conteudo = conteudo.replace(/<form\b([^>]*\bmethod=["']?post["']?[^>]*)>/gi,
                     `<form$1><input type="hidden" name="_csrf" value="${token}">`);
-                conteudo = desativarAtalhosGerenciadorSenhas(conteudo);
+                conteudo = desativarAtalhosGerenciadorSenhas(conteudo, res.locals?.fragmentoDashboard === true);
             }
             return envioOriginal(conteudo);
         };

@@ -426,6 +426,7 @@ async function recuperarWhatsAppSeNecessario(config, agora, statusWhatsApp = {},
     const minimoReinicioMs = Math.max(1, Number(config.whatsappAutoRecuperacaoMinutos || 3)) * 60000;
     const minimoNovoQrMs = Math.max(3, Number(config.whatsappAutoNovoQrMinutos || 8)) * 60000;
     const status = String(statusWhatsApp.status || '');
+    if (['pareamento_necessario', 'chrome_em_uso'].includes(status)) return;
     const minutosQr = minutosDesde(statusWhatsApp.ultimoQrEm);
     const qrAntigo = minutosQr !== null && minutosQr >= Math.max(10, Number(config.whatsappAutoNovoQrAposMinutos || 15));
     const statusCritico = ['sessao_presa', 'falha_autenticacao', 'chrome_em_uso', 'erro'].includes(status);
@@ -450,7 +451,7 @@ async function recuperarWhatsAppSeNecessario(config, agora, statusWhatsApp = {},
         desconectadoMs >= minimoNovoQrMs &&
         (statusCritico || !statusWhatsApp.temQr || qrAntigo)
     ) {
-        if (String(config.whatsappBloquearNovoQrAutomatico ?? '1') === '1') {
+        if (statusWhatsApp.preservarPerfil || String(config.whatsappBloquearNovoQrAutomatico ?? '1') === '1') {
             novoQrTentado = true;
             const motivo = 'Novo QR Code automatico bloqueado por seguranca. A sessao existente foi preservada; gere outro QR somente por acao manual.';
             await registrarEventoSistema('whatsapp', 'alerta', motivo, {

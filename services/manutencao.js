@@ -1,3 +1,4 @@
+const { copiarBanco, ESPERA_MS } = require('../database/conexao');
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
@@ -140,6 +141,7 @@ function hashArquivo(caminho) {
 function quickCheckArquivo(caminho) {
     return new Promise((resolve, reject) => {
         const banco = new sqlite3.Database(caminho, sqlite3.OPEN_READONLY, (erro) => {
+            if (!erro) banco.configure('busyTimeout', ESPERA_MS);
             if (erro) return reject(erro);
             banco.get('PRAGMA quick_check', (err, row) => {
                 const resultado = String(row?.quick_check || Object.values(row || {})[0] || '');
@@ -224,7 +226,9 @@ async function executarDiagnosticoSistema(statusWhatsApp = {}, testarWebhook = n
     verificacoes.push(criarResultadoDiagnostico(
         'WhatsApp',
         statusWhatsApp.conectado ? 'ok' : 'erro',
-        statusWhatsApp.conectado ? 'Conectado e disponível.' : `Desconectado (${statusWhatsApp.status || 'status desconhecido'}).`
+        statusWhatsApp.status === 'pareamento_necessario'
+            ? 'Falhas repetidas ao carregar o WhatsApp. Sessão preservada. Em Manutenção, gere um novo QR Code e faça o pareamento pelo celular.'
+            : statusWhatsApp.conectado ? 'Conectado e disponível.' : `Desconectado (${statusWhatsApp.status || 'status desconhecido'}).`
     ));
 
     const acessoConfigurado = Boolean(config.painelUsuario && config.painelSenhaHash);
@@ -288,7 +292,7 @@ async function criarBackup(prefixo = 'clientes') {
     const nome = `${prefixo}-${timestampArquivo()}.db`;
     const destino = path.join(BACKUP_DIR, nome);
 
-    fs.copyFileSync(db.dbPath, destino);
+    await copiarBanco(db, destino);
     const manifesto = await verificarArquivoBackup(destino, true);
     await registrarEventoSistema('backup_verificado', 'sucesso', `Backup verificado: ${nome}.`, manifesto);
     return {
@@ -659,7 +663,8 @@ async function executarExercicioRestauracaoMensal(nomeBackup = '', opcoes = {}) 
         fs.copyFileSync(backup.caminho, restaurado);
         await quickCheckArquivo(restaurado);
         const diagnostico = await new Promise((resolve, reject) => {
-            const banco = new sqlite3.Database(restaurado, (erro) => {
+            const banco = new sqlite3.Database(restaurado, sqlite3.OPEN_READONLY, (erro) => {
+                if (!erro) banco.configure('busyTimeout', ESPERA_MS);
                 if (erro) return reject(erro);
                 banco.get(`SELECT
                     (SELECT COUNT(*) FROM sqlite_master WHERE type = 'table') AS tabelas,
@@ -722,8 +727,8 @@ async function restaurarBackup(nomeBackup) {
     const nomeAntesRestaurar = `antes-restaurar-${timestampArquivo()}.db`;
     const caminhoAntesRestaurar = path.join(BACKUP_DIR, nomeAntesRestaurar);
 
-    fs.copyFileSync(db.dbPath, caminhoAntesRestaurar);
-    fs.copyFileSync(origem, db.dbPath);
+    await copiarBanco(db, caminhoAntesRestaurar);
+    await copiarBanco(db, origem, false);
     require('./modelosMensagem').invalidarInicializacaoModelos();
 
     return {

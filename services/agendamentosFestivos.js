@@ -37,7 +37,11 @@ function registrarInterrupcao() {
 
 async function processar({ agora = new Date(), disponivel, enviar }) {
     const instante = agora.toISOString();
-    await executar("UPDATE agendamentos_festivos SET status = 'expirado' WHERE status = 'agendado' AND expiraEm <= ?", [instante]);
+    // A sondagem a cada 15 s não precisa disputar a escrita quando não há nada a expirar.
+    const vencidos = await listar("SELECT 1 FROM agendamentos_festivos WHERE status = 'agendado' AND expiraEm <= ? LIMIT 1", [instante]);
+    if (vencidos.length) {
+        await executar("UPDATE agendamentos_festivos SET status = 'expirado' WHERE status = 'agendado' AND expiraEm <= ?", [instante]);
+    }
     if (!await disponivel()) return;
     const [registro] = await listar(`SELECT * FROM agendamentos_festivos
         WHERE status = 'agendado' AND previstoEm <= ? AND expiraEm > ?

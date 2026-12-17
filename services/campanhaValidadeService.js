@@ -1,6 +1,6 @@
 const db=require('../database/sqlite');
 const REGRAS={campanha_amizade_presente:{titulo:'Amizade que vale presente — 1 mês',meses:1,indicados:1,pagamentos:1},campanha_indique_ganhe_tres_meses:{titulo:'Indique e ganhe 3 meses — 3 meses',meses:3,indicados:2,pagamentos:2}};
-async function conexao(){await db.ready;const sqlite=require('sqlite3');const c=await new Promise((ok,no)=>{const b=new sqlite.Database(db.dbPath,e=>e?no(e):ok(b));});c.configure('busyTimeout',5000);return {run:(s,p=[])=>new Promise((ok,no)=>c.run(s,p,function(e){e?no(e):ok({id:this.lastID,changes:this.changes});})),all:(s,p=[])=>new Promise((ok,no)=>c.all(s,p,(e,r)=>e?no(e):ok(r))),close:()=>new Promise(ok=>c.close(ok))};}
+async function conexao(){await db.ready;const { banco: c, fechar } = await db.abrirIsolada();return {run:(s,p=[])=>new Promise((ok,no)=>c.run(s,p,function(e){e?no(e):ok({id:this.lastID,changes:this.changes});})),all:(s,p=[])=>new Promise((ok,no)=>c.all(s,p,(e,r)=>e?no(e):ok(r))),close: fechar};}
 async function encerrar(c,agora=new Date().toISOString()){
     await c.run(`UPDATE indicacao_campanhas SET status='encerrada',encerradaEm=? WHERE status='ativa' AND validadeEm IS NOT NULL AND validadeEm<=?`,[agora,agora]);
     await c.run(`UPDATE modelos_mensagem SET ativo=0 WHERE plano='campanha' AND campanhaEdicaoId IN (SELECT id FROM indicacao_campanhas WHERE status='encerrada')`);

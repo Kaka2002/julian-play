@@ -9,11 +9,11 @@ const dbPath = process.env.DB_PATH || path.join(DATA_DIR, 'clientes.db');
 fs.mkdirSync(path.dirname(dbPath), { recursive: true });
 
 const db = new sqlite3.Database(dbPath);
-// Aguarda disputas breves com transacoes isoladas sem repetir a operacao na aplicacao.
-db.configure('busyTimeout', 5000);
-
-const ready = new Promise((resolve, reject) => {
-db.serialize(() => {
+const conexao = require('./conexao');
+db.abrirIsolada = () => conexao.abrirIsolada(dbPath);
+db.transacao = acao => conexao.transacao(dbPath, acao);
+const ready = conexao.configurar(db).then(() => new Promise((resolve, reject) => {
+    db.serialize();
     db.run(`
         CREATE TABLE IF NOT EXISTS clientes (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -488,8 +488,7 @@ db.serialize(() => {
             }).catch(reject);
         })))));
     });
-});
-});
+}));
 
 function adicionarColunaSeNaoExiste(tabela, coluna, definicao, done) {
     db.all(`PRAGMA table_info(${tabela})`, (err, rows = []) => {

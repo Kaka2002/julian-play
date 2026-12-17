@@ -3,6 +3,9 @@
 .wwebjs_cache
 node_modules/
 clientes.db
+*-wal
+*-shm
+*-journal
 database/conversas.json
 backups/
 *.log

@@ -199,11 +199,7 @@ async function creditarElegiveis() {
         if (![...grupos.values()].some(grupo => grupo.size >= regraAtual.indicados)) return [];
     }
     // Conexão exclusiva: nenhuma operação de outra rota entra nesta transação.
-    const sqlite3 = require('sqlite3');
-    const conexao = await new Promise((resolve, reject) => {
-        const banco = new sqlite3.Database(db.dbPath, erro => erro ? reject(erro) : resolve(banco));
-    });
-    conexao.configure('busyTimeout', 5000);
+    const { banco: conexao, fechar } = await db.abrirIsolada();
     const run = (sql, params = []) => new Promise((resolve, reject) => conexao.run(sql, params, function(err) {
         err ? reject(err) : resolve({ id: this.lastID, changes: this.changes });
     }));
@@ -256,7 +252,7 @@ async function creditarElegiveis() {
         if (transacao) await run('ROLLBACK');
         throw erro;
     } finally {
-        await new Promise(resolve => conexao.close(resolve));
+        await fechar();
     }
 }
 

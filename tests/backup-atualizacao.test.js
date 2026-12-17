@@ -62,6 +62,16 @@ test('pacote local exclui a configuracao privada do Painel Mestre',()=>{
  assert.match(gerador,/\$pastasIgnoradas[\s\S]*\.julian-master-install\.json/);
 });
 
+test('Git e pacote excluem arquivos auxiliares de transações SQLite', () => {
+    const ignorados = fs.readFileSync(path.join(repoRoot, '.gitignore'), 'utf8').split(/\r?\n/);
+    const gerador = fs.readFileSync(path.join(repoRoot, 'entrega-cliente-local', 'USO_INTERNO_NAO_ENVIAR', 'CRIAR-PACOTE-APP.ps1'), 'utf8');
+    const regras = Array.from(gerador.matchAll(/if \(\$nome -match '([^']+)'\) \{ return \$true \}/g), m => new RegExp(m[1], 'i'));
+    for (const sufixo of ['-wal', '-shm', '-journal']) {
+        assert.ok(ignorados.includes('*' + sufixo));
+        assert.ok(regras.some(regra => regra.test('clientes.db' + sufixo)));
+    }
+});
+
 test('pacote local exclui temporarios de desenvolvimento',()=>{
  const gerador=fs.readFileSync(path.join(repoRoot,'entrega-cliente-local','USO_INTERNO_NAO_ENVIAR','CRIAR-PACOTE-APP.ps1'),'utf8');
  assert.match(gerador,/\$pastasIgnoradas[\s\S]*\.tools/);

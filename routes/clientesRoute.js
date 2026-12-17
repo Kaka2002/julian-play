@@ -3451,8 +3451,8 @@ function layout({ titulo, conteudo, mensagem = '', ativo = 'painel', config = {}
 
             const moeda = /(?:R\\$|BRL)\\s*(?:[\\d.,]+|\\*{3,}|•{3,})/g;
             const ignorar = 'script,style,textarea,input,select,option,button,[data-money-ignore],.money-visibility-toggle';
-            const marcarValores = () => {
-                const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, {
+            const marcarValores = (raiz = document.body) => {
+                const walker = document.createTreeWalker(raiz, NodeFilter.SHOW_TEXT, {
                     acceptNode: (node) => {
                         const elemento = node.parentElement;
                         if (!elemento || elemento.closest(ignorar) || !moeda.test(node.nodeValue || '')) {
@@ -3488,6 +3488,16 @@ function layout({ titulo, conteudo, mensagem = '', ativo = 'painel', config = {}
                 });
             };
 
+            const exibirMoedas = (raiz, visiveis) => {
+                raiz.querySelectorAll('.money-value').forEach((elemento) => {
+                    const original = elemento.dataset.moneyOriginal || 'R$ 0,00';
+                    elemento.textContent = visiveis ? original : (original.startsWith('BRL') ? 'BRL ***' : 'R$ ***');
+                });
+            };
+            document.addEventListener?.('dashboard:valores', ({ detail }) => {
+                marcarValores(detail);
+                exibirMoedas(detail, valoresVisiveis);
+            });
             marcarValores();
             let valoresVisiveis = false;
             try {
@@ -3497,10 +3507,7 @@ function layout({ titulo, conteudo, mensagem = '', ativo = 'painel', config = {}
             const atualizarValores = (visiveis) => {
                 valoresVisiveis = Boolean(visiveis);
                 document.body.classList.toggle('money-values-visible', valoresVisiveis);
-                document.querySelectorAll('.money-value').forEach((elemento) => {
-                    const moedaOriginal = elemento.dataset.moneyOriginal || 'R$ 0,00';
-                    elemento.textContent = valoresVisiveis ? moedaOriginal : (moedaOriginal.startsWith('BRL') ? 'BRL ***' : 'R$ ***');
-                });
+                exibirMoedas(document, valoresVisiveis);
                 if (${JSON.stringify(ativo)} === 'financeiro') {
                     document.querySelectorAll('input[inputmode="decimal"],input[name="valor"],input[name="saldoInicial"],input[name="saldoBanco"]').forEach((campo) => {
                         campo.style.webkitTextSecurity = valoresVisiveis ? 'none' : 'disc';
@@ -8288,13 +8295,97 @@ function cardVencimento(cliente) {
     </div>`;
 }
 
-function dashboard(clientes, pagina = 1, porPagina = DASHBOARD_VENCIMENTOS_POR_PAGINA, receitaBase = clientes, aniversariantes = [], resumoSuporte = {}, resumoComercial = {}, pagamentosMes = [], planos = [], pendencias = { itens: [], resumo: {} }, paginaPrioridades = 1, indicacoesResumo = [], campanhaIndicacao = null) {
+// Executada no navegador. Só aceita o fragmento autenticado desta página.
+function iniciarAtualizacaoDashboard(intervalo) {
+    if (!Number.isFinite(intervalo) || intervalo < 15000) return;
+    let ocupado = false;
+    async function atualizarDashboard() {
+        if (ocupado || document.hidden) return;
+        ocupado = true;
+        const controle = new AbortController();
+        const limite = setTimeout(() => controle.abort(), 10000);
+        try {
+            const origem = window.location.href;
+            const url = new URL(origem);
+            url.searchParams.set('parcial', 'dashboard');
+            const resposta = await fetch(url, {
+                cache: 'no-store', credentials: 'same-origin', redirect: 'error', signal: controle.signal
+            });
+            if (!resposta.ok || !resposta.headers.get('content-type')?.includes('text/html')) return;
+            const modelo = document.createElement('template');
+            modelo.innerHTML = await resposta.text();
+            const raiz = modelo.content.querySelector('[data-dashboard-parcial]');
+            if (!raiz || document.hidden || origem !== window.location.href) return;
+
+            // Aplicar a preferência monetária antes de inserir qualquer valor no DOM.
+            document.dispatchEvent(new CustomEvent('dashboard:valores', { detail: raiz }));
+            const seletores = [
+                '.dashboard-metrics .metric', '[data-dashboard-whatsapp]',
+                '.revenue-total', '.revenue-real', '.revenue-list',
+                '[data-dashboard-total]', '[data-dashboard-due-list]', '[data-dashboard-paginacao]'
+            ];
+            const trocas = [];
+            for (const seletor of seletores) {
+                const atuais = document.querySelectorAll(seletor);
+                const novos = raiz.querySelectorAll(seletor);
+                if (!atuais.length || atuais.length !== novos.length) return;
+                atuais.forEach((atual, i) => {
+                    const comparar = seletor === '[data-dashboard-due-list]' ? atual.cloneNode(true) : atual;
+                    if (comparar !== atual) {
+                        comparar.querySelectorAll('[data-autofill-preparado]').forEach(el => el.removeAttribute('data-autofill-preparado'));
+                    }
+                    if (!comparar.isEqualNode(novos[i])) trocas.push([atual, novos[i]]);
+                });
+            }
+            if (!trocas.length || trocas.some(([atual]) => atual.contains(document.activeElement))) return;
+            const top = window.scrollY;
+            const left = window.scrollX;
+            for (const [atual, novo] of trocas) atual.replaceWith(novo);
+            window.scrollTo({ top, left, behavior: 'instant' });
+        } catch {
+            // Rede, sessão expirada ou timeout: preservar a última tela válida.
+        } finally {
+            clearTimeout(limite);
+            ocupado = false;
+        }
+    }
+    setInterval(atualizarDashboard, intervalo);
+}
+
+function dashboard(clientes, pagina = 1, porPagina = DASHBOARD_VENCIMENTOS_POR_PAGINA, receitaBase = clientes, aniversariantes = [], resumoSuporte = {}, resumoComercial = {}, pagamentosMes = [], planos = [], pendencias = { itens: [], resumo: {} }, paginaPrioridades = 1, indicacoesResumo = [], campanhaIndicacao = null, parcial = false) {
     const resumo = calcularResumo(clientes);
     const receita = calcularReceitaMensal(receitaBase);
     const receitaReal = calcularReceitaRealDoMes(pagamentosMes);
     const proximos = clientesComVencimentoProximo(clientes);
     const proximosPaginados = paginarItens(proximos, pagina, porPagina);
     const suporteAberto = Number(resumoSuporte.abertos || 0) + Number(resumoSuporte.emAndamento || 0);
+    const conectado = getStatusWhatsApp().conectado;
+    const estadoWhatsApp = `<span data-dashboard-whatsapp class="badge ${conectado ? 'green' : 'orange'}">WhatsApp ${conectado ? 'conectado' : 'desconectado'}</span>`;
+    const metricas = `<section class="metrics dashboard-metrics">
+        ${metricCard({ label: 'Total de Clientes', valor: resumo.total, tipo: 'blue', icone: 'clientes' })}
+        ${metricCard({ label: 'Em Teste', valor: resumo.testes, nota: 'Teste grátis', tipo: 'info', icone: 'apps' })}
+        ${metricCard({ label: 'Ativos', valor: resumo.ativos, tipo: 'green', icone: 'check' })}
+        ${metricCard({ label: 'Vencidos', valor: resumo.vencidos, tipo: 'red', icone: 'close' })}
+        ${metricCard({ label: `Próximos ${DIAS_DASHBOARD} dias`, valor: resumo.vencendo, nota: 'Precisam de atenção', tipo: 'orange', icone: 'alert' })}
+        ${metricCard({ label: 'Vencem este mês', valor: resumo.vencemMes, nota: 'Ainda este mês', tipo: 'orange', icone: 'alert' })}
+        ${metricCard({ label: 'Atendimentos', valor: suporteAberto, nota: `${Number(resumoSuporte.urgentes || 0)} urgente(s)`, tipo: suporteAberto ?'orange' : 'green', icone: 'atendimento' })}
+        ${metricCard({ label: 'CRM', valor: Number(resumoComercial.ativos || 0), nota: `${Number(resumoComercial.retornosHoje || 0)} retorno(s)`, tipo: resumoComercial.ativos ?'info' : 'green', icone: 'crm' })}
+    </section>`;
+    const totalVencimentos = `<span data-dashboard-total>${proximos.length}</span>`;
+    const vencimentos = `<div data-dashboard-due-list>${proximosPaginados.itens.length ?proximosPaginados.itens.map(cardVencimento).join('') : '<div class="empty">Nenhum cliente vencendo nos próximos dias.</div>'}</div>
+        <div data-dashboard-paginacao>${paginacao({
+            base: '/clientes',
+            params: { porPagina, paginaPrioridades },
+            pagina: proximosPaginados.pagina,
+            totalPaginas: proximosPaginados.totalPaginas,
+            total: proximosPaginados.total,
+            porPagina: proximosPaginados.porPagina,
+            mostrarQuantidade: false
+        })}</div>`;
+    if (parcial) {
+        const financeiro = receitaMensalCard(receita, receitaReal, planos);
+        return `<div data-dashboard-parcial>${estadoWhatsApp}${metricas}${financeiro}${totalVencimentos}${vencimentos}</div>`;
+    }
     const opcoesClientesCampanha = clientes
         .filter(cliente => normalizarTelefone(cliente.telefone))
         .sort((a, b) => String(a.nome || '').localeCompare(String(b.nome || ''), 'pt-BR'))
@@ -8385,19 +8476,10 @@ function dashboard(clientes, pagina = 1, porPagina = DASHBOARD_VENCIMENTOS_POR_P
     </div>` : '<div class="helper" style="padding:0 20px 20px;">Nenhuma indicação em acompanhamento.</div>';
     return `<section class="page-title">
         <h1>Painel de Controle</h1>
-        <div class="subtitle">Visão geral dos seus clientes</div>
+        <div class="subtitle">Visão geral dos seus clientes · ${estadoWhatsApp}</div>
         <a class="button secondary" href="/pendencias">Central de Pendências ${icon('arrow')}</a>
     </section>
-    <section class="metrics dashboard-metrics">
-        ${metricCard({ label: 'Total de Clientes', valor: resumo.total, tipo: 'blue', icone: 'clientes' })}
-        ${metricCard({ label: 'Em Teste', valor: resumo.testes, nota: 'Teste grátis', tipo: 'info', icone: 'apps' })}
-        ${metricCard({ label: 'Ativos', valor: resumo.ativos, tipo: 'green', icone: 'check' })}
-        ${metricCard({ label: 'Vencidos', valor: resumo.vencidos, tipo: 'red', icone: 'close' })}
-        ${metricCard({ label: `Próximos ${DIAS_DASHBOARD} dias`, valor: resumo.vencendo, nota: 'Precisam de atenção', tipo: 'orange', icone: 'alert' })}
-        ${metricCard({ label: 'Vencem este mês', valor: resumo.vencemMes, nota: 'Ainda este mês', tipo: 'orange', icone: 'alert' })}
-        ${metricCard({ label: 'Atendimentos', valor: suporteAberto, nota: `${Number(resumoSuporte.urgentes || 0)} urgente(s)`, tipo: suporteAberto ?'orange' : 'green', icone: 'atendimento' })}
-        ${metricCard({ label: 'CRM', valor: Number(resumoComercial.ativos || 0), nota: `${Number(resumoComercial.retornosHoje || 0)} retorno(s)`, tipo: resumoComercial.ativos ?'info' : 'green', icone: 'crm' })}
-    </section>
+    ${metricas}
     <section class="panel dashboard-campaign" style="margin-bottom:24px;">
         <div class="panel-head">
             <div>
@@ -8434,25 +8516,16 @@ function dashboard(clientes, pagina = 1, porPagina = DASHBOARD_VENCIMENTOS_POR_P
             </div>
             <div class="actions">
                 <form method="post" action="/clientes/verificar-renovacoes">
-                    <button class="button green" type="submit">${icon('whats')} Disparar Avisos (${proximos.length})</button>
+                    <button class="button green" type="submit">${icon('whats')} Disparar Avisos (${totalVencimentos})</button>
                 </form>
                 <a class="button secondary" href="/clientes/todos">Ver todos ${icon('arrow')}</a>
             </div>
         </div>
-        <div data-dashboard-due-list>${proximosPaginados.itens.length ?proximosPaginados.itens.map(cardVencimento).join('') : '<div class="empty">Nenhum cliente vencendo nos próximos dias.</div>'}</div>
-        ${paginacao({
-            base: '/clientes',
-            params: { porPagina },
-            pagina: proximosPaginados.pagina,
-            totalPaginas: proximosPaginados.totalPaginas,
-            total: proximosPaginados.total,
-            porPagina: proximosPaginados.porPagina,
-            mostrarQuantidade: false
-        })}
+        ${vencimentos}
     </section>
     ${aniversariantesHtml}
     ${prioridadesDoDiaHtml}
-    ${autoAtualizarPaginaScript(DASHBOARD_AUTO_REFRESH_MS)}`;
+    <script>(${iniciarAtualizacaoDashboard.toString()})(${Number(DASHBOARD_AUTO_REFRESH_MS)});</script>`;
 }
 
 function tabelaClientes(clientes) {
@@ -9782,7 +9855,7 @@ function telaManutencao(status = {}, opcoes = {}) {
 
     <section class="metrics" style="margin-bottom:24px;">
         ${metricCard({ label: 'Versão', valor: status.versao || '-', nota: status.nome || 'Sistema', tipo: 'info', icone: 'info' })}
-        ${metricCard({ label: 'WhatsApp', valor: whatsapp.conectado ?'Conectado' : 'Desconectado', nota: whatsapp.status || '-', tipo: whatsapp.conectado ?'green' : 'red', icone: 'whats' })}
+        ${metricCard({ label: 'WhatsApp', valor: whatsapp.conectado ?'Conectado' : 'Desconectado', nota: whatsapp.status === 'pareamento_necessario' ? 'Pareamento necessário. Use Gerar novo QR Code e leia pelo celular.' : whatsapp.status || '-', tipo: whatsapp.conectado ?'green' : 'red', icone: 'whats' })}
         ${metricCard({ label: 'Banco de dados', valor: status.bancoTamanhoFormatado || '-', nota: status.bancoExiste ?'Encontrado' : 'Não encontrado', tipo: status.bancoExiste ?'green' : 'red', icone: 'planos' })}
         ${metricCard({ label: 'Tempo online', valor: formatarUptime(status.uptimeSegundos), nota: 'Desde o último início', tipo: 'orange', icone: 'refresh' })}
     </section>
@@ -10289,28 +10362,34 @@ router.get('/clientes', responderPagina(async (req, res) => {
     const anoAtual = Number(new Intl.DateTimeFormat('en-CA', {
         timeZone: 'America/Sao_Paulo', year: 'numeric'
     }).format(new Date()));
-    const whatsapp = getStatusWhatsApp();
+    const parcial = req.query.parcial === 'dashboard';
     const [clientes, receitaBase, pagamentosMes, aniversariantes, resumoSuporte, resumoComercial, planos, sistema, indicacoesResumo, campanhaIndicacao] = await Promise.all([
         listarClientes(),
         listarReceitaMensalFinanceira(),
         listarPagamentosFinanceiro({ mes: mesAtualInput(), status: 'validos' }),
-        listarClientesAniversarioHoje(anoAtual, true),
+        parcial ? [] : listarClientesAniversarioHoje(anoAtual, true),
         resumoAtendimentos(),
         resumoCrm(),
         listarTiposPlanos(),
-        obterResumoStatusSistema(),
-        listarResumoIndicacoesPainel(),
-        obterCampanhaAtiva()
+        parcial ? null : obterResumoStatusSistema(),
+        parcial ? [] : listarResumoIndicacoesPainel(),
+        parcial ? null : obterCampanhaAtiva()
     ]);
-    const pendencias = await listarPendenciasOperacionais({}, { operacional: { whatsapp, sistema } });
     const mensagem = req.query.mensagem || '';
     const pagina = paginaAtual(req.query.pagina);
     const paginaPrioridades = paginaAtual(req.query.paginaPrioridades);
     const porPagina = quantidadeVencimentosDashboard(req.query.porPagina);
 
+    const montarDashboard = pendencias => dashboard(clientes, pagina, porPagina, receitaBase, aniversariantes, resumoSuporte, resumoComercial, pagamentosMes, planos, pendencias, paginaPrioridades, indicacoesResumo, campanhaIndicacao, parcial);
+    if (parcial) {
+        res.locals.fragmentoDashboard = true;
+        return res.type('html').send(montarDashboard());
+    }
+    const whatsapp = getStatusWhatsApp();
+    const pendencias = await listarPendenciasOperacionais({}, { operacional: { whatsapp, sistema } });
     await renderizar(res, {
         titulo: 'Painel',
-        conteudo: dashboard(clientes, pagina, porPagina, receitaBase, aniversariantes, resumoSuporte, resumoComercial, pagamentosMes, planos, pendencias, paginaPrioridades, indicacoesResumo, campanhaIndicacao),
+        conteudo: montarDashboard(pendencias),
         mensagem,
         ativo: 'painel'
     });

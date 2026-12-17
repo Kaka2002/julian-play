@@ -43,6 +43,7 @@ function DeveIgnorarCaminho($item) {
     if ($nome -like '*private*key*.pem') { return $true }
     if ($relativo -match '^database[\\/]conversas\.json$') { return $true }
 
+    if ($nome -match '-(wal|shm|journal)$') { return $true }
     if ($nome -like '*.db') { return $true }
     if ($nome -like '*.sqlite') { return $true }
     if ($nome -like '*.sqlite3') { return $true }

@@ -52,6 +52,7 @@ function all(db, sql, params = []) {
 function quickCheck(caminho) {
     return new Promise((resolve, reject) => {
         const teste = new sqlite3.Database(caminho, sqlite3.OPEN_READONLY, erro => {
+            if (!erro) teste.configure('busyTimeout', require('../conexao').ESPERA_MS);
             if (erro) return reject(erro);
             teste.get('PRAGMA quick_check', (err, row) => {
                 const valor = String(row?.quick_check || Object.values(row || {})[0] || '');
@@ -67,11 +68,24 @@ function carimbo() {
     return new Date().toISOString().replace(/\D/g, '').slice(0, 14);
 }
 
-async function criarBackupPreMigracao(dbPath, dataDir) {
+async function criarBackupPreMigracao(dbPath, dataDir, db) {
     const pasta = path.join(dataDir, 'backups');
     fs.mkdirSync(pasta, { recursive: true });
     const destino = path.join(pasta, `pre-migracao-${carimbo()}-${crypto.randomBytes(4).toString('hex')}.db`);
-    fs.copyFileSync(dbPath, destino, fs.constants.COPYFILE_EXCL);
+    const { copiarBanco, ESPERA_MS } = require('../conexao');
+    if (db) {
+        await copiarBanco(db, destino);
+    } else {
+        const origem = await new Promise((resolve, reject) => {
+            const c = new sqlite3.Database(dbPath, sqlite3.OPEN_READONLY, err => err ? reject(err) : resolve(c));
+        });
+        try {
+            origem.configure('busyTimeout', ESPERA_MS);
+            await copiarBanco(origem, destino);
+        } finally {
+            await new Promise(resolve => origem.close(resolve));
+        }
+    }
     await quickCheck(destino);
     const conteudo = fs.readFileSync(destino);
     fs.writeFileSync(`${destino}.json`, JSON.stringify({
@@ -164,7 +178,7 @@ async function executarMigracoesFormais({ db, dbPath, dataDir, lista = migration
         return relatorio;
     }
 
-    relatorio.backup = await criarBackupPreMigracao(dbPath, dataDir);
+    relatorio.backup = await criarBackupPreMigracao(dbPath, dataDir, db);
     await garantirMetadados(db);
 
     if (checksumsLegados.length) {

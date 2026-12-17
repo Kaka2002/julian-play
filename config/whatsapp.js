@@ -3,7 +3,7 @@ const path = require('path');
 const chromium = require('@sparticuz/chromium');
 const { Client, LocalAuth } = require('whatsapp-web.js');
 const { instalarCompatibilidadeMidia } = require('../services/compatibilidadeMidiaService');
-const { execSync } = require('child_process');
+const { limparPerfil, comPrazo, supervisionar } = require('./saudeNavegador');
 const {
     pausarParaAtendente,
     responderMensagem,
@@ -60,13 +60,15 @@ function localizarCacheWebFixado() {
 const WEB_VERSION_CACHE_PATH = localizarCacheWebFixado();
 const WEB_VERSION_CACHE_ATIVO = Boolean(WEB_VERSION_CACHE_PATH);
 const TAKEOVER_ATIVO = process.env.WWEBJS_TAKEOVER === 'true';
-const AUTH_TIMEOUT_MS = Number(process.env.WWEBJS_AUTH_TIMEOUT_MS || 300000);
-const PROTOCOL_TIMEOUT_MS = Number(process.env.PUPPETEER_PROTOCOL_TIMEOUT_MS || 300000);
+const AUTH_TIMEOUT_MS = Math.min(60000, Math.max(10000, Number(process.env.WWEBJS_AUTH_TIMEOUT_MS) || 60000));
+const PROTOCOL_TIMEOUT_MS = Math.min(60000, Math.max(10000, Number(process.env.PUPPETEER_PROTOCOL_TIMEOUT_MS) || 60000));
 const RECONEXAO_AUTOMATICA_MAX_TENTATIVAS = Math.max(1, Number(process.env.WWEBJS_RECONEXAO_MAX_TENTATIVAS || 3));
 const SESSION_DATA_PATH = path.join(AUTH_DATA_PATH, 'session-julianplay');
 const ARQUIVO_AVISOS_FORA_HORARIO = path.join(DATA_DIR, 'database', 'avisos-fora-horario.json');
 
-let client;
+let client = null;
+let falhasInjecao = 0;
+let preservarPerfil = false;
 const clientesProntos = new WeakSet();
 let qrAtual = '';
 let inicializando = false;
@@ -96,7 +98,6 @@ const mensagensProcessadas = new Set();
 const mensagensAssistenteProcessadas = new Set();
 const avisosForaHorario = new Set();
 
-const esperar = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 function obterHoraSaoPaulo(data = new Date()) {
     const partes = new Intl.DateTimeFormat('pt-BR', {
@@ -191,34 +192,32 @@ async function removerCacheLocal() {
     });
 }
 
-async function limparClienteDesconectado(clienteAtual) {
-    if (limpandoCliente) return;
-
+async function limparClienteDesconectado(clienteAtual, estado = 'desconectado') {
+    if (limpandoCliente || client !== clienteAtual) return;
     limpandoCliente = true;
-    if (tentativaReconexao) {
-        clearTimeout(tentativaReconexao);
-        tentativaReconexao = null;
-    }
-
+    preservarPerfil = true;
+    clearTimeout(tentativaReconexao);
+    tentativaReconexao = null;
+    client = null;
+    conectado = false;
+    inicializando = false;
+    qrAtual = '';
+    statusWhatsApp = estado;
+    clienteAtual?.pararSupervisao?.(false);
     try {
-        await esperar(1000);
-        if (clienteAtual) {
-            try {
-                await clienteAtual.destroy();
-            } catch (err) {
-                console.log('Cliente anterior ja estava encerrado:', err.message);
-            }
-        }
-
-        if (client === clienteAtual) client = null;
-    } catch (err) {
-        console.log('Erro ao limpar cliente WhatsApp desconectado:', err.message);
+        if (clienteAtual) await comPrazo(clienteAtual.destroy(), 5000);
+    } catch {
+        console.warn('Chrome não respondeu ao encerramento normal.');
+    }
+    try {
+        await limparPerfil(SESSION_DATA_PATH);
+    } catch {
+        statusWhatsApp = 'chrome_em_uso';
+        console.warn('Limpeza interrompida. Verifique o Chrome do perfil antes de reconectar.');
     } finally {
-        conectado = false;
-        inicializando = false;
+        clienteAtual?.pararSupervisao?.();
         limpandoCliente = false;
-        statusWhatsApp = 'desconectado';
-        agendarReconexao();
+        if (statusWhatsApp !== 'chrome_em_uso') agendarReconexao();
     }
 }
 
@@ -291,7 +290,7 @@ function jaProcessouMensagem(message) {
 function agendarReconexao() {
     if (tentativaReconexao) return;
 
-    if (['aguardando_qr', 'falha_autenticacao'].includes(statusWhatsApp)) {
+    if (['aguardando_qr', 'falha_autenticacao', 'pareamento_necessario'].includes(statusWhatsApp)) {
         console.log(`Reconexao automatica pausada: status ${statusWhatsApp} exige uma acao no celular.`);
         return;
     }
@@ -652,6 +651,7 @@ async function processarMensagemEmFila(message, options = {}) {
 }
 
 async function iniciarWhatsApp() {
+    if (statusWhatsApp === 'pareamento_necessario') return;
     if (limpandoCliente) {
         console.log('Inicializacao pausada: cliente anterior ainda esta sendo limpo');
         return;
@@ -672,6 +672,7 @@ async function iniciarWhatsApp() {
         return;
     }
 
+    let candidato = null;
     inicializando = true;
     inicializacaoIniciadaEm = Date.now();
     statusWhatsApp = 'iniciando';
@@ -713,6 +714,7 @@ async function iniciarWhatsApp() {
                 : { webVersionCache: { type: 'none' } })
         });
 
+        candidato = client;
         instalarCompatibilidadeMidia(client);
         const clienteDestaInicializacao = client;
         console.log('Iniciando cliente WhatsApp...');
@@ -724,6 +726,8 @@ async function iniciarWhatsApp() {
         client.on('qr', (qr) => {
             if (client !== clienteDestaInicializacao || limpandoCliente) return;
             if (statusWhatsApp !== 'aguardando_qr') registrarCicloWhatsApp('aguardando_qr');
+            client.pararSupervisao?.();
+            inicializando = false;
             qrAtual = qr;
             ultimoQrEm = new Date();
             statusWhatsApp = 'aguardando_qr';
@@ -753,6 +757,9 @@ async function iniciarWhatsApp() {
             if (client !== clienteDestaInicializacao || limpandoCliente) return;
             if (conectado) return;
 
+            client.pararSupervisao?.();
+            falhasInjecao = 0;
+            preservarPerfil = false;
             clientesProntos.add(clienteDestaInicializacao);
             conectado = true;
             registrarCicloWhatsApp('conectado');
@@ -769,8 +776,8 @@ async function iniciarWhatsApp() {
             conectado = false;
             inicializando = false;
             statusWhatsApp = 'falha_autenticacao';
-            console.log('Falha autenticacao:', msg);
-            agendarReconexao();
+            if (/auth timeout/i.test(String(msg))) void falhaInjecao();
+            else void limparClienteDesconectado(clienteDestaInicializacao, 'falha_autenticacao');
         });
 
         client.on('disconnected', (reason) => {
@@ -788,6 +795,7 @@ async function iniciarWhatsApp() {
         });
 
         client.on('message', async (message) => {
+            if (client !== clienteDestaInicializacao || limpandoCliente) return;
             if (ehEventoInternoWhatsapp(message)) {
                 registrarEventoInternoIgnorado(message);
                 return;
@@ -804,6 +812,7 @@ async function iniciarWhatsApp() {
         });
 
         client.on('message_create', async (message) => {
+            if (client !== clienteDestaInicializacao || limpandoCliente) return;
             if (ehEventoInternoWhatsapp(message)) {
                 registrarEventoInternoIgnorado(message);
                 return;
@@ -819,54 +828,35 @@ async function iniciarWhatsApp() {
             processarMensagemEmFila(message);
         });
 
-        await client.initialize();
-
-        console.log('Initialize executado');
+        // A biblioteca também chama inject em navegações após initialize.
+        const injetar = client.inject.bind(client);
+        client.inject = async () => {
+            try {
+                await injetar();
+            } catch (erro) {
+                if (client !== clienteDestaInicializacao || limpandoCliente) return;
+                if (erro?.name === 'AbortError') return;
+                await falhaInjecao();
+            }
+        };
+        function falhaInjecao() {
+            if (client !== clienteDestaInicializacao || limpandoCliente) return;
+            falhasInjecao++;
+            console.warn('Falha na injeção ou na saúde da página do WhatsApp.');
+            return limparClienteDesconectado(clienteDestaInicializacao,
+                falhasInjecao >= 2 ? 'pareamento_necessario' : 'erro');
+        }
+        let liberar;
+        const interrompida = new Promise(resolve => { liberar = resolve; });
+        const parar = supervisionar(client, AUTH_TIMEOUT_MS + 10000, falhaInjecao);
+        client.pararSupervisao = (concluido = true) => { parar(); if (concluido) liberar(); };
+        await Promise.race([client.initialize(), interrompida]);
     } catch (err) {
-        inicializando = false;
-        statusWhatsApp = 'erro';
-
-        const errMsg = err && err.message ? err.message : String(err);
-        console.log('Erro geral:', errMsg);
-        if (err && err.stack) console.log(err.stack);
-
-        const mensagem = errMsg;
-
-        if (mensagem.includes('The browser is already running') || mensagem.includes('userDataDir')) {
-            statusWhatsApp = 'chrome_em_uso';
-            console.log('Sessao do WhatsApp ja esta em uso por outro Chrome/processo. Pare o processo antigo antes de tentar novamente.');
-
-            try {
-                const processosChrome = execSync('wmic process where "name=\'chrome.exe\'" get ProcessId,CommandLine /FORMAT:LIST', { encoding: 'utf8' });
-                console.log('Processos chrome (wmic):', processosChrome);
-            } catch (listErr) {
-                console.log('Falha ao listar processos chrome:', listErr.message);
-            }
-
-            if (process.env.WWEBJS_FORCE_KILL_CHROME === 'true') {
-                try {
-                    console.log('WWEBJS_FORCE_KILL_CHROME=true -> matando processos chrome.exe (taskkill)...');
-                    execSync('taskkill /IM chrome.exe /F');
-                    console.log('taskkill executado.');
-                } catch (killErr) {
-                    console.log('Falha ao matar chrome.exe:', killErr.message);
-                }
-            }
-        }
-
-        if (client) {
-            try {
-                await client.destroy();
-            } catch (destroyErr) {
-                console.log('Nao foi possivel destruir cliente apos erro:', destroyErr.message);
-            } finally {
-                client = null;
-            }
-        }
-
-        // Falhas ao abrir o Chrome nao podem deixar o painel aguardando para
-        // sempre. As tentativas sao limitadas e nunca removem a sessao.
-        agendarReconexao();
+        if (client !== candidato || limpandoCliente) return;
+        const injecao = /auth timeout|Client\.inject|Waiting failed:.*ms exceeded/i.test(String(err?.stack || err));
+        if (injecao) falhasInjecao++;
+        console.warn('Não foi possível inicializar o WhatsApp.', err?.name || 'Erro');
+        await limparClienteDesconectado(candidato, falhasInjecao >= 2 ? 'pareamento_necessario' : 'erro');
     }
 }
 
@@ -884,7 +874,10 @@ async function encerrarWhatsApp() {
     if (!client) return;
 
     try {
-        await client.destroy();
+        const anterior = client;
+        client = null;
+        anterior.pararSupervisao?.();
+        await comPrazo(anterior.destroy(), 5000);
         console.log('Cliente WhatsApp encerrado com seguranca');
     } catch (err) {
         console.log('Erro ao encerrar cliente WhatsApp:', err.message);
@@ -898,7 +891,8 @@ async function reiniciarWhatsApp({ motivo = 'reinicio manual' } = {}) {
     qrAtual = '';
 
     await encerrarWhatsApp();
-    await esperar(1200);
+    try { await limparPerfil(SESSION_DATA_PATH); }
+    catch (err) { statusWhatsApp = 'chrome_em_uso'; throw err; }
 
     conectado = false;
     inicializando = false;
@@ -914,12 +908,16 @@ async function reiniciarWhatsApp({ motivo = 'reinicio manual' } = {}) {
 }
 
 async function gerarNovoQrCodeWhatsApp({ motivo = 'novo QR Code manual' } = {}) {
+    if (limpandoCliente) throw new Error('Aguarde o encerramento do navegador anterior.');
     statusWhatsApp = 'reconectando';
     qrAtual = '';
     ultimoQrEm = null;
 
     await encerrarWhatsApp();
-    await esperar(1200);
+    try { await limparPerfil(SESSION_DATA_PATH); }
+    catch (err) { statusWhatsApp = 'chrome_em_uso'; throw err; }
+    falhasInjecao = 0;
+    tentativasReconexao = 0;
     await removerSessaoLocal();
     await removerCacheLocal();
 
@@ -992,13 +990,16 @@ async function verificarSaudeWhatsApp() {
     return ultimaVerificacaoSaude;
 }
 
-async function recuperarWhatsAppAutomaticamente({ limparSessao = false, motivo = 'recuperacao automatica' } = {}) {
+async function recuperarWhatsAppAutomaticamente({ limparSessao = false, manual = false, motivo = 'recuperacao automatica' } = {}) {
     if (conectado) return { status: 'ignorado', motivo: 'WhatsApp ja conectado' };
-    if (inicializando && Date.now() - inicializacaoIniciadaEm < Math.max(AUTH_TIMEOUT_MS, PROTOCOL_TIMEOUT_MS, 300000) + 30000) {
+    if (inicializando && Date.now() - inicializacaoIniciadaEm < AUTH_TIMEOUT_MS + 15000) {
         return { status: 'ignorado', motivo: 'inicializacao ainda em andamento; sessao preservada' };
     }
     if (limpandoCliente) {
         return { status: 'ignorado', motivo: 'limpeza de cliente anterior em andamento' };
+    }
+    if (!manual && (['pareamento_necessario', 'chrome_em_uso'].includes(statusWhatsApp) || (limparSessao && preservarPerfil))) {
+        return { status: 'ignorado', motivo: 'Ação manual necessária. Sessão preservada.' };
     }
     if (recuperacaoEmAndamento) {
         return {
@@ -1022,7 +1023,7 @@ async function recuperarWhatsAppAutomaticamente({ limparSessao = false, motivo =
             ? await gerarNovoQrCodeWhatsApp({ motivo })
             : await reiniciarWhatsApp({ motivo });
 
-        ultimaRecuperacaoWhatsApp.status = 'sucesso';
+        ultimaRecuperacaoWhatsApp.status = ['erro', 'chrome_em_uso', 'pareamento_necessario'].includes(resultado.status) ? 'erro' : 'sucesso';
         ultimaRecuperacaoWhatsApp.concluidoEm = new Date().toISOString();
         ultimaRecuperacaoWhatsApp.resultado = resultado.status || '';
 
@@ -1073,7 +1074,8 @@ function getStatusWhatsApp() {
         ultimoEventoIgnoradoEm,
         ultimaVerificacaoSaude,
         ultimaRecuperacaoWhatsApp,
-        recuperacaoEmAndamento
+        recuperacaoEmAndamento,
+        preservarPerfil
     };
 }
 

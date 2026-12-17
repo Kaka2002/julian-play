@@ -50,6 +50,26 @@ function TestarProcessoPm2Online {
     return $false
 }
 
+function LimparLocksPainel {
+    param([string]$Dados)
+    if (!$Dados) { return }
+    $auth = $env:WWEBJS_AUTH_PATH
+    if (!$auth) {
+        $auth = Join-Path $Dados '.wwebjs_auth'
+        $arquivo = Join-Path $Dados '.wwebjs_auth-recuperacao.json'
+        if (Test-Path -LiteralPath $arquivo -PathType Leaf) {
+            $rec = Get-Content -LiteralPath $arquivo -Raw | ConvertFrom-Json
+            if ($rec.perfil -match '^\.wwebjs_auth-[a-z0-9-]+$' -and
+                ($rec.usarVersaoAtual -eq $true -or $rec.versaoWeb -match '^\d+(?:\.\d+)+$')) {
+                $auth = Join-Path $Dados $rec.perfil
+            }
+        }
+    }
+    if (![IO.Path]::IsPathRooted($auth)) { $auth = Join-Path $PSScriptRoot $auth }
+    . (Join-Path $PSScriptRoot 'config\perfil-whatsapp.ps1')
+    LimparPerfilWhatsApp -Perfil (Join-Path $auth 'session-julianplay')
+}
+
 function IniciarProcessoPm2SeNecessario {
     param(
         [Parameter(Mandatory = $true)][string]$Nome,
@@ -66,6 +86,11 @@ function IniciarProcessoPm2SeNecessario {
     if (TestarProcessoPm2Online -Nome $Nome) {
         Write-Host "$Nome ja foi restaurado pelo PM2; mantendo a instancia ativa." -ForegroundColor DarkGray
         return $false
+    }
+
+    if ($ArquivoEcossistema -eq $ecossistemaPainel) {
+        try { LimparLocksPainel -Dados $instalacao.dataDir }
+        catch { Write-Warning 'Locks preservados porque nao foi possivel confirmar o perfil livre.' }
     }
 
     & $pm2.Source start $ArquivoEcossistema --only $Nome --update-env

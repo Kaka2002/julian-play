@@ -2,15 +2,6 @@ const db = require('../database/sqlite');
 const { buscarClientePorId } = require('./clientes');
 const { registrarEventoSistema } = require('./eventosSistema');
 
-function executar(sql, params = []) {
-    return new Promise((resolve, reject) => {
-        db.run(sql, params, function concluido(err) {
-            if (err) return reject(err);
-            resolve({ id: this.lastID, alteracoes: this.changes });
-        });
-    });
-}
-
 function buscarTodos(sql, params = []) {
     return new Promise((resolve, reject) => {
         db.all(sql, params, (err, rows) => err ? reject(err) : resolve(rows || []));
@@ -133,8 +124,7 @@ async function anonimizarCliente(clienteId, { motivo = '', responsavel = '' } = 
     const nomeAnonimo = `Cliente anonimizado #${cliente.id}`;
     const telefoneAnonimo = `anonimizado-${cliente.id}`;
 
-    await executar('BEGIN IMMEDIATE');
-    try {
+    await db.transacao(async ({ executar, buscarTodos }) => {
         const leads = await buscarTodos(
             'SELECT id FROM leads WHERE clienteId = ? OR telefone = ?',
             [cliente.id, telefoneOriginal]
@@ -206,11 +196,7 @@ async function anonimizarCliente(clienteId, { motivo = '', responsavel = '' } = 
             responsavelSeguro,
             'Dados de contato, acesso, atendimento e marketing removidos; registros financeiros minimos preservados.'
         ]);
-        await executar('COMMIT');
-    } catch (err) {
-        await executar('ROLLBACK').catch(() => {});
-        throw err;
-    }
+    });
 
     await registrarEventoSistema('privacidade_cliente', 'warn', 'Cliente anonimizado', {
         clienteId: cliente.id,
@@ -269,8 +255,7 @@ async function excluirClienteDefinitivamente(clienteId, { motivo = '', responsav
 
     const cliente = elegibilidade.cliente;
     const telefone = String(cliente.telefone || '');
-    await executar('BEGIN IMMEDIATE');
-    try {
+    await db.transacao(async ({ executar }) => {
         await executar('DELETE FROM renovacoes_painel_fila WHERE clienteId = ?', [cliente.id]);
         await executar('DELETE FROM cobrancas_pix WHERE clienteId = ?', [cliente.id]);
         await executar('DELETE FROM cliente_pagamentos WHERE clienteId = ?', [cliente.id]);
@@ -283,11 +268,7 @@ async function excluirClienteDefinitivamente(clienteId, { motivo = '', responsav
         await executar('DELETE FROM solicitacoes_privacidade WHERE clienteId = ?', [cliente.id]);
         const resultado = await executar('DELETE FROM clientes WHERE id = ?', [cliente.id]);
         if (resultado.alteracoes !== 1) throw new Error('O cliente não foi encontrado para exclusão.');
-        await executar('COMMIT');
-    } catch (err) {
-        await executar('ROLLBACK').catch(() => {});
-        throw err;
-    }
+    });
 
     await registrarEventoSistema('privacidade_cliente', 'warn', 'Cliente excluído definitivamente com históricos vinculados', {
         clienteId: cliente.id,

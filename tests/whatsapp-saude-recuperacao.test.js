@@ -31,6 +31,7 @@ test('evento de logout fecha o cliente e tenta reconectar preservando o perfil',
  let reconexoes = 0;
  const cliente = { destroy: async () => { fechamentos++; } };
  Object.assign(c, {
+  preservarPerfil: false, clearTimeout, comPrazo: p => p, limparPerfil: async () => {}, SESSION_DATA_PATH: 'teste',
   client: cliente, qrAtual: 'anterior', tentativaReconexao: null,
   esperar: async () => {}, registrarCicloWhatsApp() {}, console,
   removerSessaoLocal: () => assert.fail('A recuperação por evento não pode apagar o perfil'),
@@ -41,6 +42,7 @@ test('evento de logout fecha o cliente e tenta reconectar preservando o perfil',
  vm.runInContext("const clienteDestaInicializacao = client; client.on = (_, handler) => globalThis.desconectar = handler;" + evento, c);
  c.desconectar('LOGOUT');
  await new Promise(resolve => setImmediate(resolve));
+ assert.equal(c.preservarPerfil, true);
  assert.equal(fechamentos, 1);
  assert.equal(reconexoes, 1);
  assert.equal(c.client, null);

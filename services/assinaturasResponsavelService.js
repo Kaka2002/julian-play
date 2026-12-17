@@ -1,4 +1,3 @@
-const sqlite3 = require('sqlite3');
 const db = require('../database/sqlite');
 const { normalizarTelefone } = require('./clientes');
 
@@ -28,8 +27,7 @@ async function alterarVinculo(a, b, vincular, responsavel = 'operador') {
     const ids = [Number(a), Number(b)].sort((x,y) => x-y);
     if (!ids.every(id => Number.isSafeInteger(id) && id > 0) || ids[0] === ids[1]) throw new Error('Selecione duas assinaturas diferentes.');
     await db.ready;
-    const conexao = await new Promise((ok, erro) => { const c = new sqlite3.Database(db.dbPath, e => e ? erro(e) : ok(c)); });
-    conexao.configure('busyTimeout', 5000);
+    const { banco: conexao, fechar } = await db.abrirIsolada();
     const run = (sql, p=[]) => new Promise((ok, erro) => conexao.run(sql,p,function(e){ e ? erro(e) : ok(this.changes); }));
     const all = (sql,p=[]) => new Promise((ok,erro) => conexao.all(sql,p,(e,r)=>e?erro(e):ok(r)));
     try {
@@ -45,6 +43,6 @@ async function alterarVinculo(a, b, vincular, responsavel = 'operador') {
             VALUES(?,'assinaturas_responsavel',?,'painel',?)`, [id,String(responsavel).slice(0,120),vincular ? `Mesmo responsável: assinaturas ${ids.join(' e ')}. Contratos mantidos separados.` : `Vínculo removido: assinaturas ${ids.join(' e ')}.`]);
         await run('COMMIT');
     } catch (e) { await run('ROLLBACK').catch(()=>{}); throw e; }
-    finally { await new Promise(ok=>conexao.close(ok)); }
+    finally { await fechar(); }
 }
 module.exports = { listarAssinaturasTelefone, listarVinculos, alterarVinculo, telefoneValido };

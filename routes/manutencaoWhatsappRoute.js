@@ -48,7 +48,7 @@ function criarManutencaoWhatsappRoute(deps = {}) {
 
     router.post('/manutencao/whatsapp/reconectar', async (_req, res) => {
         const iniciada = iniciarOperacao(async () => {
-            const resultado = await recuperarWhatsAppAutomaticamente({ limparSessao: false, motivo: 'Recuperacao segura solicitada pelo painel de manutencao' });
+            const resultado = await recuperarWhatsAppAutomaticamente({ limparSessao: false, manual: true, motivo: 'Recuperacao segura solicitada pelo painel de manutencao' });
             logControleClientes('Recuperacao segura do WhatsApp solicitada pelo painel de manutencao', { status: resultado.status, motivo: resultado.motivo || '' });
         });
         const mensagem = !iniciada

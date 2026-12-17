@@ -1,5 +1,4 @@
 const crypto = require('crypto');
-const sqlite3 = require('sqlite3');
 const db = require('../database/sqlite');
 const LIMITE_BYTES = 5 * 1024 * 1024;
 const LIMITE_ANEXOS = 5;
@@ -18,12 +17,11 @@ function validarConteudo(conteudo, tipo) {
 }
 async function conexao() {
     await db.ready;
-    const c = await new Promise((ok,erro)=>{const atual=new sqlite3.Database(db.dbPath,e=>e?erro(e):ok(atual));});
-    c.configure('busyTimeout',5000);
+    const { banco: c, fechar } = await db.abrirIsolada();
     return {
         run:(sql,p=[])=>new Promise((ok,erro)=>c.run(sql,p,function(e){e?erro(e):ok({id:this.lastID,changes:this.changes});})),
         all:(sql,p=[])=>new Promise((ok,erro)=>c.all(sql,p,(e,r)=>e?erro(e):ok(r))),
-        close:()=>new Promise(ok=>c.close(ok))
+        close: fechar
     };
 }
 async function exigirPagamento(c, clienteId, pagamentoId) {

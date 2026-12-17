@@ -46,15 +46,12 @@ async function migrarCredenciaisExistentes() {
         return item.senha !== original.senha || item.senhaApp !== original.senhaApp || item.acessosApp !== original.acessosApp;
     });
     if (!pendentes.length) return { migrados: 0 };
-    await new Promise((resolve, reject) => db.serialize(() => {
-        db.run('BEGIN IMMEDIATE TRANSACTION');
-        const stmt = db.prepare('UPDATE clientes SET senha=?, senhaApp=?, acessosApp=? WHERE id=?');
-        for (const item of pendentes) stmt.run(item.senha, item.senhaApp, item.acessosApp, item.id);
-        stmt.finalize((err) => {
-            if (err) return db.run('ROLLBACK', () => reject(err));
-            db.run('COMMIT', erro => erro ? reject(erro) : resolve());
-        });
-    }));
+    await db.transacao(async ({ executar }) => {
+        for (const item of pendentes) {
+            await executar('UPDATE clientes SET senha=?, senhaApp=?, acessosApp=? WHERE id=?',
+                [item.senha, item.senhaApp, item.acessosApp, item.id]);
+        }
+    });
     await new Promise((resolve, reject) => db.run(
         `INSERT OR IGNORE INTO schema_migrations (versao) VALUES ('2026-07-28-credenciais-clientes')`,
         err => err ? reject(err) : resolve()

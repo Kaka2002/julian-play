@@ -440,3 +440,64 @@ test('comprovante pessoal pode ser anexado e removido sem salvar edição financ
     await historico.goto('/clientes/5/editar#renovar');await expect(historico.locator('#renovar').getByText('Sem comprovante',{exact:true})).toBeVisible();
     await expect(historico.getByRole('link',{name:'Anexar comprovante',exact:true})).toBeVisible();await historico.close();
 });
+
+test('Dashboard atualiza em silêncio na segunda página sem perder rolagem, máscara ou seleção', async ({ page }) => {
+    await autenticar(page);
+    await page.setViewportSize({ width: 1280, height: 580 });
+    await page.addInitScript(() => {
+        const agendar = window.setInterval;
+        window.setInterval = (fn, ms, ...args) => {
+            if (fn.name === 'atualizarDashboard') {
+                window.simularIntervalo = fn;
+                return 1;
+            }
+            return agendar(fn, ms, ...args);
+        };
+    });
+    await page.goto('/clientes?pagina=2&paginaPrioridades=1');
+    const url = page.url();
+    const lista = page.locator('[data-dashboard-due-list]');
+    const atual = page.locator('[data-dashboard-paginacao] [aria-current=page]');
+    await expect(atual).toHaveText('2');
+    await expect(lista.locator('.client-row')).toHaveCount(3);
+    const nomes = await lista.locator('.client-name').allTextContents();
+    const total = page.locator('.dashboard-metrics .metric-value').first();
+    const valor = await total.innerText();
+    const seletor = page.locator('.dashboard-campaign select[name=clienteId]');
+    const [escolhido] = await seletor.selectOption({ index: 1 });
+    const posicao = await page.evaluate(() => {
+        window.campanhaOriginal = document.querySelector('.dashboard-campaign');
+        document.querySelector('.dashboard-metrics .metric-value').textContent = 'antigo';
+        document.querySelector('[data-dashboard-whatsapp]').textContent = 'antigo';
+        document.querySelector('[data-dashboard-due-list] .client-name').textContent = 'antigo';
+        document.querySelector('[data-dashboard-paginacao] [aria-current=page]').textContent = 'antigo';
+        document.querySelector('.revenue-total').textContent = 'antigo';
+        window.scrollTo({ top: 320, behavior: 'instant' });
+        return window.scrollY;
+    });
+    expect(posicao).toBeGreaterThan(0);
+    let navegacoes = 0;
+    page.on('framenavigated', frame => { if (frame === page.mainFrame()) navegacoes++; });
+    const parcial = /\/clientes\?.*parcial=dashboard/;
+    await page.route(parcial, route => route.fulfill({status:502,body:'indisponível'}), { times:1 });
+    await page.evaluate(() => window.simularIntervalo());
+    await expect(total).toHaveText('antigo');
+    const resposta = page.waitForResponse(parcial);
+    await page.evaluate(() => Promise.all([window.simularIntervalo(), window.simularIntervalo()]));
+    const resultado = await resposta;
+    expect(new URL(resultado.url()).searchParams.get('pagina')).toBe('2');
+    expect(await resultado.text()).not.toMatch(/<html|<script|dashboard-campaign/i);
+    await expect(total).toHaveText(valor);
+    await expect(page.locator('[data-dashboard-whatsapp]')).toHaveText('WhatsApp desconectado');
+    await expect(atual).toHaveText('2');
+    expect(await lista.locator('.client-name').allTextContents()).toEqual(nomes);
+    await expect(lista.locator('input[name="_csrf"]').first()).toHaveValue(/.+/);
+    await expect(page.locator('.revenue-total')).toHaveText('R$ ***');
+    await expect(seletor).toHaveValue(escolhido);
+    expect(await page.evaluate(() => document.querySelector('.dashboard-campaign') === window.campanhaOriginal)).toBe(true);
+    expect(await page.evaluate(() => window.scrollY)).toBe(posicao);
+    expect(page.url()).toBe(url);
+    expect(navegacoes).toBe(0);
+    await page.locator('.money-visibility-toggle').click();
+    await expect(page.locator('.revenue-total')).not.toContainText('***');
+});
