@@ -143,7 +143,7 @@ function ObterEstadoProcessos($pm2, $node, [string[]]$nomes) {
         if ($item.pm2_env.status -notin @('stopped','errored')) { ConfirmarTitularJulian $item $porta }
         $porNome[[string]$item.name] = [PSCustomObject]@{
             pidOriginal = [int]$item.pid
-            inicioOriginal = if ($item.pid -gt 0) { (Get-Process -Id $item.pid -ErrorAction Stop).StartTime }
+            inicioOriginal = $(if ($item.pid -gt 0) { (Get-Process -Id $item.pid -ErrorAction Stop).StartTime })
             nome = [string]$item.name
             status = [string]$item.pm2_env.status
             estavaOnline = [string]$item.pm2_env.status -eq 'online'

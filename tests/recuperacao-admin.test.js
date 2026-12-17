@@ -5,6 +5,22 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { criarAmbiente, executarIsolado, removerAmbiente } = require('./helpers/isolated');
 
+test('Windows PowerShell aceita os scripts completos de deploy e inicialização', { skip: process.platform !== 'win32' }, () => {
+    const script = `
+        $ErrorActionPreference = 'Stop'
+        foreach ($arquivo in 'deploy.ps1', 'update-windows.ps1', 'start-pm2.ps1') {
+            $erros = $null
+            $caminho = (Resolve-Path -LiteralPath $arquivo).Path
+            [void][System.Management.Automation.Language.Parser]::ParseFile($caminho, [ref]$null, [ref]$erros)
+            if ($erros.Count) { throw ($erros -join [Environment]::NewLine) }
+        }
+    `;
+    const r = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script],
+        { cwd: path.resolve(__dirname, '..'), encoding: 'utf8', timeout: 15000 });
+    assert.ifError(r.error);
+    assert.equal(r.status, 0, r.stderr);
+});
+
 test('WAL, concorrência e cartão festivo com envio lento sem segurar a escrita', () => {
     const ambiente = criarAmbiente();
     try {

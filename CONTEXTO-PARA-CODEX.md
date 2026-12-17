@@ -2,6 +2,8 @@
 
 ## 1.4.46 — Supervisão PM2 no Windows
 
+- O deploy de `b837ebf1` parou na leitura do atualizador, antes de interromper serviços. Em `ObterEstadoProcessos`, a subexpressão `$(if (...){ ... })` preserva o horário de início para PID positivo e retorna nulo nos demais casos. A regressão em `tests/recuperacao-admin.test.js` analisa os scripts inteiros de deploy, atualização e boot com Windows PowerShell 5.1 sem executá-los.
+
 - Produção recuperada na 1.4.45. O PM2 apontava para PIDs diferentes dos ouvintes. Admin e Mestre foram cadastrados novamente e salvos, com portas e prontidão confirmadas. Nenhuma tarefa concorrente foi comprovada.
 - Candidato 1.4.46 em update-windows.ps1, deploy.ps1, start-pm2.ps1, supervisor.js e scripts/normalizar-pm2-jlist.js. Boot e atualização exclusivos, bloqueio de PID divergente e de troca de módulos com processos ativos. Reversão inclui estados transitórios. Duas leituras de prontidão com os mesmos PIDs. Supervisor local bloqueado no Admin Windows. Regressões em tests/recuperacao-admin.test.js. Entrega local e DPAPI aprovados no Node 20.20.2. Aguardando publicação manual.
 

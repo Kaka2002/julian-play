@@ -2,6 +2,7 @@
 
 1. Confira versão em `package.json`, lockfile e referências da entrega. Após patch 100, incremente a versão intermediária e zere o patch. Atualize contexto e auditoria com comportamento, testes e pendências.
 2. Confira `git status`, revise o diff e execute `git diff --check`. Valide a sintaxe dos arquivos alterados.
+   No Windows, confirme que a regressão em `tests/recuperacao-admin.test.js` analisou os três scripts completos com `powershell.exe` 5.1. Uma validação apenas no PowerShell 7 não cobre o interpretador do deploy.
 3. Confira se os novos arquivos de código e teste aparecem em `git ls-files` antes da validação. Use `git add -N -- <arquivos>` para incluí-los na lista sem preparar o conteúdo para commit. Use Node 20.20.2 e execute `npm run test:entrega`. A suíte instala dependências em área isolada e executa testes internos e de navegador. Em produção, use baixa prioridade para testes pesados, preservando os serviços.
 4. Reutilize o comprovante DPAPI somente se íntegro, com menos de 48 horas e compatível com código, dependências e ambiente. O validador exige o mesmo usuário Windows. Se inválido ou vencido, repita a suíte sem ignorar falhas.
 5. Gere o pacote limpo pelo fluxo oficial de entrega. Confira a ausência de `.git`, bancos, sessões, backups, credenciais e arquivos privados. Confira SHA-256 do ZIP e o manifesto assinado. Guarde o pacote em `entrega-cliente-local` fora do Git.
