@@ -139,7 +139,11 @@ function ObterEstadoProcessos($pm2, $node, [string[]]$nomes) {
         if ($item.name -notin $nomes) { continue }
         $porta = 0
         [void][int]::TryParse([string]$item.pm2_env.PORT, [ref]$porta)
+        if ($porNome.ContainsKey($item.name)) { throw "Cadastro PM2 duplicado: $($item.name)" }
+        if ($item.pm2_env.status -notin @('stopped','errored')) { ConfirmarTitularJulian $item $porta }
         $porNome[[string]$item.name] = [PSCustomObject]@{
+            pidOriginal = [int]$item.pid
+            inicioOriginal = if ($item.pid -gt 0) { (Get-Process -Id $item.pid -ErrorAction Stop).StartTime }
             nome = [string]$item.name
             status = [string]$item.pm2_env.status
             estavaOnline = [string]$item.pm2_env.status -eq 'online'
@@ -154,6 +158,23 @@ function ObterEstadoProcessos($pm2, $node, [string[]]$nomes) {
                 estavaOnline = $false
                 porta = 0
             }
+        }
+    }
+    # Um processo ausente do PM2 nunca deve ser substituido so pelo numero da porta.
+    $portasConfiguradas = @{}
+    if ($configInstalacao.port) { $portasConfiguradas[$NomeProcesso] = [int]$configInstalacao.port }
+    $arquivoMestre = Join-Path $diretorioProjeto '.julian-master-install.json'
+    if (Test-Path -LiteralPath $arquivoMestre) {
+        $mestre = Get-Content -LiteralPath $arquivoMestre -Raw | ConvertFrom-Json
+        $portasConfiguradas['julian-master'] = if ($mestre.port) { [int]$mestre.port } else { 9000 }
+    }
+    $ouvintes = @(Get-NetTCPConnection -State Listen -ErrorAction Stop)
+    foreach ($nome in $portasConfiguradas.Keys) {
+        $estado = $porNome[$nome]
+        $porta = $portasConfiguradas[$nome]
+        if ($estado.estavaOnline -and $estado.porta -ne $porta) { throw "Porta divergente para $nome." }
+        if (!$estado.estavaOnline -and ($ouvintes | Where-Object LocalPort -eq $porta)) {
+            throw "Porta $porta ocupada fora da supervisao de $nome."
         }
     }
     return $porNome
@@ -210,24 +231,15 @@ function EncerrarNodeOrfaoNaPortaDaInstalacao($pm2, [string]$nomeProcesso, [int]
         Select-Object -ExpandProperty OwningProcess -Unique)
     if ($ouvintes.Count -eq 0) { return $true }
 
-    foreach ($pidOuvinte in $ouvintes) {
-        $processo = Get-CimInstance Win32_Process -Filter "ProcessId=$pidOuvinte" -ErrorAction SilentlyContinue
-        if (-not $processo) { continue }
-        if ($processo.Name -ne 'node.exe') {
-            throw "A porta $porta de $nomeProcesso continua ocupada por $($processo.Name) (PID $pidOuvinte). A atualizacao foi interrompida sem copiar o banco."
-        }
-        Write-Host "Encerrando Node orfao de $nomeProcesso na porta $porta (PID $pidOuvinte)." -ForegroundColor Yellow
-        Stop-Process -Id $pidOuvinte -Force -ErrorAction Stop
+    $original = $estadosAntes[$nomeProcesso]
+    if ($LASTEXITCODE -ne 0 -or $ouvintes.Count -ne 1 -or $ouvintes[0] -ne $original.pidOriginal) {
+        throw "Porta $porta ocupada por processo sem titularidade confirmada."
     }
-
-    $limite = (Get-Date).AddSeconds(15)
-    do {
-        Start-Sleep -Seconds 1
-        $restantes = @(Get-NetTCPConnection -State Listen -LocalPort $porta -ErrorAction SilentlyContinue)
-    } while ($restantes.Count -gt 0 -and (Get-Date) -lt $limite)
-    if ($restantes.Count -gt 0) {
-        throw "A porta $porta de $nomeProcesso permaneceu ocupada apos encerrar o Node orfao."
-    }
+    $alvo = Get-Process -Id $original.pidOriginal -ErrorAction Stop
+    if ($alvo.ProcessName -ne 'node' -or $alvo.StartTime -ne $original.inicioOriginal) { throw 'PID reutilizado.' }
+    Write-Host "Encerrando Node orfao de $nomeProcesso na porta $porta."
+    Stop-Process -InputObject $alvo -Force
+    if (!$alvo.WaitForExit(10000)) { throw 'Processo residual ainda ativo.' }
     return $true
 }
 
@@ -396,6 +408,28 @@ function CriarBackupsAntesAtualizacao($Node) {
         }
 }
 
+function ConfirmarTitularJulian($item, [int]$porta) {
+    if ($porta -le 0 -or [int]$item.pid -le 0 -or $item.pm2_env.status -ne 'online') {
+        throw "PM2 sem PID online para $($item.name)."
+    }
+    $donos = @(Get-NetTCPConnection -State Listen -LocalPort $porta -ErrorAction Stop |
+        Select-Object -ExpandProperty OwningProcess -Unique)
+    if ($donos.Count -ne 1 -or $donos[0] -ne [int]$item.pid) {
+        throw "PID do PM2 diverge do titular da porta $porta."
+    }
+}
+
+function ConfirmarParadaJulian($pm2, $node, $estados) {
+    $lista = @(ObterListaPm2 $pm2 $node)
+    $ouvintes = @(Get-NetTCPConnection -State Listen -ErrorAction Stop)
+    foreach ($estado in $estados.Values | Where-Object { $_.estavaOnline }) {
+        $ativos = @($lista | Where-Object { $_.name -eq $estado.nome -and ($_.pid -gt 0 -or $_.pm2_env.status -ne 'stopped') })
+        if ($ativos.Count -or ($ouvintes | Where-Object LocalPort -eq $estado.porta)) {
+            throw "Parada incompleta de $($estado.nome). Troca de arquivos bloqueada."
+        }
+    }
+}
+
 function PararProcessosOnline($pm2, $estados) {
     foreach ($estado in $estados.Values | Where-Object { $_.estavaOnline }) {
         Write-Host "Parando $($estado.nome)..." -ForegroundColor Yellow
@@ -414,7 +448,7 @@ function IniciarProcessosAnteriores($pm2, $node, $estados) {
         if ($estado.nome -eq $NomeProcesso) {
             $existe = @(ObterListaPm2 $pm2 $node) | Where-Object { $_.name -eq $estado.nome }
             if ($existe) {
-                & $pm2.Source startOrReload $ecosistemaPrincipal --only $estado.nome --update-env | Out-Null
+                & $pm2.Source restart $ecosistemaPrincipal --only $estado.nome --update-env | Out-Null
             } else {
                 Write-Warning "Processo $($estado.nome) nao existe no PM2; recriando pela configuracao do projeto."
                 & $pm2.Source start $ecosistemaPrincipal --only $estado.nome --update-env | Out-Null
@@ -422,7 +456,7 @@ function IniciarProcessosAnteriores($pm2, $node, $estados) {
         } elseif ($estado.nome -eq 'julian-master') {
             $existe = @(ObterListaPm2 $pm2 $node) | Where-Object { $_.name -eq $estado.nome }
             if ($existe) {
-                & $pm2.Source startOrReload $ecosistemaMaster --only $estado.nome --update-env | Out-Null
+                & $pm2.Source restart $ecosistemaMaster --only $estado.nome --update-env | Out-Null
             } else {
                 Write-Warning "Processo $($estado.nome) nao existe no PM2; recriando pela configuracao do projeto."
                 & $pm2.Source start $ecosistemaMaster --only $estado.nome --update-env | Out-Null
@@ -439,6 +473,7 @@ function IniciarProcessosAnteriores($pm2, $node, $estados) {
 
 function AguardarSaude($pm2, $node, $estados, [string]$versaoEsperada) {
     $limite = (Get-Date).AddSeconds([Math]::Max(30, $TempoSaudeSegundos))
+    $assinaturaAnterior = ''
     $proximoAviso = Get-Date
     $pendentes = @($estados.Values | Where-Object {
         $_.estavaOnline -and $_.nome -notin $ProcessosParaManterParados
@@ -459,6 +494,7 @@ function AguardarSaude($pm2, $node, $estados, [string]$versaoEsperada) {
                 continue
             }
             try {
+                ConfirmarTitularJulian $pm2Atual $estado.porta
                 $resposta = Invoke-RestMethod -Uri "http://127.0.0.1:$($estado.porta)/ready" -TimeoutSec 5
                 if (-not $resposta.ok -or -not $resposta.ready) { $falhas.Add("$($estado.nome): readiness sem ok") }
                 elseif ($versaoEsperada -and [string]$resposta.version -ne $versaoEsperada) {
@@ -468,10 +504,12 @@ function AguardarSaude($pm2, $node, $estados, [string]$versaoEsperada) {
                 $falhas.Add("$($estado.nome): health indisponivel")
             }
         }
-        if ($falhas.Count -eq 0) {
+        $assinatura = ($listaAtual | Where-Object { $_.name -in $pendentes.nome } | Sort-Object name | ForEach-Object { "$($_.name)=$($_.pid)" }) -join ','
+        if ($falhas.Count -eq 0 -and $assinatura -eq $assinaturaAnterior) {
             Write-Host 'Prontidao confirmada.' -ForegroundColor Green
             return
         }
+        $assinaturaAnterior = if ($falhas.Count -eq 0) { $assinatura } else { '' }
         $agora = Get-Date
         if ($agora -ge $proximoAviso) {
             $restantes = [Math]::Max(0, [int][Math]::Ceiling(($limite - $agora).TotalSeconds))
@@ -495,6 +533,11 @@ function RemoverTemporarioSeguro([string]$caminho) {
     Remove-Item -LiteralPath $resolvido -Recurse -Force
 }
 
+# Uma execucao por instalacao, inclusive entre sessoes do Windows.
+$diretorioTrava = Join-Path $PSScriptRoot '.tools'
+[void][IO.Directory]::CreateDirectory($diretorioTrava)
+$travaJulian = [IO.File]::Open((Join-Path $diretorioTrava 'supervisao.lock'), 'OpenOrCreate', 'ReadWrite', 'None')
+try {
 $npm = ExigirComando 'npm.cmd'
 $node = ExigirComando 'node.exe'
 $pm2 = ExigirComando 'pm2.cmd'
@@ -549,8 +592,13 @@ try {
     }
 
     Etapa 'Parando somente os processos que estavam online'
-    PararProcessosOnline $pm2 $estadosAntes
+    $estadosAntes = ObterEstadoProcessos $pm2 $node $processosJulian
     $parouProducao = $true
+    PararProcessosOnline $pm2 $estadosAntes
+    foreach ($estado in $estadosAntes.Values | Where-Object { $_.estavaOnline }) {
+        [void](EncerrarNodeOrfaoNaPortaDaInstalacao $pm2 $estado.nome $estado.porta)
+    }
+    ConfirmarParadaJulian $pm2 $node $estadosAntes
 
     $raizesProcessos = [System.Collections.Generic.List[string]]::new()
     $raizesProcessos.Add($diretorioProjeto)
@@ -631,12 +679,14 @@ try {
             $listaAtualRollback = @(ObterListaPm2 $pm2 $node)
             foreach ($estado in $estadosAntes.Values | Where-Object { $_.estavaOnline }) {
                 $atual = $listaAtualRollback | Where-Object { $_.name -eq $estado.nome } | Select-Object -First 1
-                if (-not $atual -or $atual.pm2_env.status -ne 'online') { continue }
+                if (-not $atual -or ($atual.pm2_env.status -eq 'stopped' -and !$atual.pid)) { continue }
                 Write-Host "Parando $($estado.nome) para rollback..." -ForegroundColor Yellow
                 & $pm2.Source stop $estado.nome | Out-Null
                 $codigoSaida = $LASTEXITCODE
                 if ($codigoSaida -ne 0) { throw "Nao foi possivel parar $($estado.nome) para rollback. Codigo $codigoSaida." }
             }
+            # Nenhum processo pode usar os modulos durante a reversao.
+            ConfirmarParadaJulian $pm2 $node $estadosAntes
             if ($atualizouCodigo) {
                 ExecutarComando -Comando $git -Argumentos @('reset', '--hard', $commitAntesAtualizacao) -MensagemErro 'Falha ao restaurar o commit anterior.' -Diretorio $diretorioProjeto
             }
@@ -661,3 +711,5 @@ try {
 } finally {
     if ($pastaRelease) { RemoverTemporarioSeguro $pastaRelease }
 }
+
+} finally { $travaJulian.Dispose() }

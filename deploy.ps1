@@ -5,6 +5,10 @@ Set-Location $PSScriptRoot
 # consegue controlar o mesmo daemon PM2 usado pela produção. Isso evita um
 # deploy aplicado parcialmente com mensagem final ambígua.
 $env:PM2_HOME = Join-Path $env:USERPROFILE '.pm2'
+$identidade = [Security.Principal.WindowsPrincipal]::new([Security.Principal.WindowsIdentity]::GetCurrent())
+if (!$identidade.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+    throw 'Abra o PowerShell como Administrador antes de acessar o daemon PM2.'
+}
 $pm2 = Get-Command 'pm2.cmd' -ErrorAction SilentlyContinue
 if (-not $pm2) {
     throw 'pm2.cmd não foi encontrado. Instale/configure o PM2 antes do deploy.'

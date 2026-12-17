@@ -6,7 +6,7 @@
 4. Reutilize o comprovante DPAPI somente se íntegro, com menos de 48 horas e compatível com código, dependências e ambiente. O validador exige o mesmo usuário Windows. Se inválido ou vencido, repita a suíte sem ignorar falhas.
 5. Gere o pacote limpo pelo fluxo oficial de entrega. Confira a ausência de `.git`, bancos, sessões, backups, credenciais e arquivos privados. Confira SHA-256 do ZIP e o manifesto assinado. Guarde o pacote em `entrega-cliente-local` fora do Git.
 6. Faça commit dos arquivos revisados e push na `main`. Acompanhe `Validacao do Julian Play` até conclusão para o mesmo SHA. Não dispare manualmente se já estiver em execução ou aprovado. Não prossiga com falha ou cancelamento.
-7. No PowerShell do servidor, execute `D:\julian-play\deploy.ps1`. O fluxo valida `origin/main`, faz backup, atualiza, verifica prontidão e reverte em falha. Confira Mestre 9000, Admin 10001, WhatsApp e pacote oficial.
+7. Use PowerShell como Administrador no servidor, com Node 20.20.2 no PATH. Se houver divergência entre os PIDs do PM2 e os ouvintes das portas, estabilize antes de prosseguir. Execute `D:\julian-play\deploy.ps1`. O fluxo valida `origin/main`, faz backup, atualiza, verifica prontidão e reverte em falha. Confira Mestre 9000, Admin 10001, WhatsApp e pacote oficial.
 8. Preserve sessões no boot. Após `pm2 resurrect`, não reinicie Mestre/Admin imediatamente. Registre resultados confirmados e faça a conferência física pendente.
 
 ## Saída final obrigatória de publicação
@@ -17,6 +17,6 @@ Apresente os comandos PowerShell para execução manual em `D:\julian-play`, num
 
 1. Commit — `git add -- <arquivos>; if ($LASTEXITCODE -eq 0) { git commit -m "<mensagem>" }`
 2. Push — `git push origin main`
-3. Conferir CI — `gh run list --workflow validacao.yml --commit (git rev-parse HEAD) --limit 5`
+3. Conferir CI — `gh run watch (gh run list --workflow validacao.yml --commit (git rev-parse HEAD) --limit 1 --json databaseId --jq '.[0].databaseId') --exit-status`
 4. Deploy oficial — `& D:\julian-play\deploy.ps1`
 5. Criação do ZIP de entrega — `& D:\julian-play\entrega-cliente-local\USO_INTERNO_NAO_ENVIAR\CRIAR-PACOTE-APP.ps1`

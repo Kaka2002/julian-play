@@ -1,3 +1,16 @@
+const fs = require('fs');
+const path = require('path');
+
+// A instalação Admin Windows já tem o PM2 responsável pelos reinícios.
+const arquivo = path.join(__dirname, '.julian-play-install.json');
+if (process.platform === 'win32' && fs.existsSync(arquivo)) {
+    const instalacao = JSON.parse(fs.readFileSync(arquivo, 'utf8').replace(/^\uFEFF/, ''));
+    if (instalacao.appName === 'julian-play-admin') {
+        console.error('Admin gerenciado pelo PM2. Supervisor local desativado.');
+        process.exit(1);
+    }
+}
+
 const { spawn } = require('child_process');
 
 const RESTART_DELAY_MS = Number(process.env.RESTART_DELAY_MS || 5000);

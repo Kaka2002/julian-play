@@ -135,6 +135,7 @@ Set-Location -LiteralPath $env:RAIZ_TESTE
 $perfilTeste=$env:PERFIL_TESTE
 $global:online=1
 $global:inicios=0
+$global:restauracoes=0
 $global:ativos=@()
 $global:parados=@()
 function Get-Command { [pscustomobject]@{Source='Pm2Simulado'} }
@@ -143,7 +144,7 @@ function Pm2Simulado {
     switch ($args[0]) {
         'pid' { $global:online }
         'start' { $global:inicios++ }
-        'resurrect' {}
+        'resurrect' { $global:restauracoes++ }
         'save' {}
         default { throw 'Operacao inesperada' }
     }
@@ -170,7 +171,7 @@ function ConferirLocks([bool]$existe) {
 }
 & .\start-pm2.ps1
 ConferirLocks $true
-if($global:inicios){throw 'Reiniciou ativo'}
+if($global:inicios -or $global:restauracoes){throw 'Reiniciou ativo'}
 $global:online=0
 $inicio=Get-Date
 $correto=@{ProcessId=12;ParentProcessId=44;CreationDate=$inicio;CommandLine='chrome.exe "--user-data-dir='+$perfilTeste+'"'}
@@ -181,7 +182,7 @@ ConferirLocks $true
 $global:ativos=@($outro)
 & .\start-pm2.ps1
 ConferirLocks $false
-if($global:inicios -ne 2 -or $global:parados.Count){throw 'Boot incorreto'}
+if($global:restauracoes -ne 2 -or $global:inicios -ne 2 -or $global:parados.Count){throw 'Boot incorreto'}
 $global:ativos=@($correto,$outro)
 try {
     & .\config\perfil-whatsapp.ps1 -Sessao $perfilTeste -ProcessoPai 99
@@ -195,5 +196,54 @@ if(($global:parados -join ',') -ne '12'){throw 'Processo incorreto'}
             { cwd:raiz, env:{...process.env,RAIZ_TESTE:raiz,PERFIL_TESTE:perfil}, encoding:'utf8', timeout:20000 });
         assert.equal(r.status,0,r.stderr);
         assert.equal(fs.readFileSync(path.join(perfil,'Cookies'),'utf8'),'ok');
+    } finally { removerAmbiente(ambiente); }
+});
+
+test('supervisão rejeita PID divergente, reinício pendente e porta ocupada antes da troca', {skip:process.platform!=='win32'}, () => {
+    const fonte = fs.readFileSync('update-windows.ps1','utf8');
+    const funcoes = fonte.slice(fonte.indexOf('function ConfirmarTitularJulian'),fonte.indexOf('function PararProcessosOnline'));
+    const script = funcoes + `
+$ErrorActionPreference='Stop'
+function Get-NetTCPConnection { if ($dono) { [pscustomobject]@{LocalPort=10001;OwningProcess=$dono} } }
+function ObterListaPm2 { $item }
+$item=[pscustomobject]@{name='julian-play-admin';pid=101;pm2_env=@{status='online'}}
+$estados=@{admin=@{nome=$item.name;porta=10001;estavaOnline=$true}}
+$dono=101
+ConfirmarTitularJulian $item 10001
+function ExigirBloqueio($acao) {
+    try { & $acao } catch { if ($_.Exception.Message -match 'PID|incompleta') { return }; throw }
+    throw 'Aceitou estado inseguro'
+}
+$dono=202
+ExigirBloqueio { ConfirmarTitularJulian $item 10001 }
+$item.pid=0
+ExigirBloqueio { ConfirmarTitularJulian $item 10001 }
+$item.pm2_env.status='stopped'
+ExigirBloqueio { ConfirmarParadaJulian $null $null $estados }
+$dono=0
+foreach($status in 'waiting restart','launching'){
+    $item.pm2_env.status=$status
+    ExigirBloqueio { ConfirmarParadaJulian $null $null $estados }
+}
+$item.pm2_env.status='stopped'
+ConfirmarParadaJulian $null $null $estados
+Write-Output 'ok'
+`;
+    const r=spawnSync('powershell.exe',['-NoProfile','-NonInteractive','-EncodedCommand',Buffer.from(script,'utf16le').toString('base64')],{encoding:'utf8'});
+    assert.equal(r.status,0,r.stderr);
+    assert.equal(r.stdout.trim(),'ok');
+    assert.match(fonte,/ConfirmarParadaJulian \$pm2 \$node \$estadosAntes\s+if \(\$atualizouCodigo\)/);
+    assert.doesNotMatch(fonte,/startOrReload/);
+});
+
+test('supervisor local não cria outro bot no Admin Windows', {skip:process.platform!=='win32'}, () => {
+    const ambiente = criarAmbiente();
+    try {
+        const cwd = ambiente.root;
+        fs.copyFileSync('supervisor.js',path.join(cwd,'supervisor.js'));
+        fs.writeFileSync(path.join(cwd,'.julian-play-install.json'),JSON.stringify({appName:'julian-play-admin'}));
+        const r = spawnSync(process.execPath,['supervisor.js'],{cwd,encoding:'utf8',timeout:5000});
+        assert.equal(r.status,1);
+        assert.match(r.stderr,/Admin gerenciado pelo PM2/);
     } finally { removerAmbiente(ambiente); }
 });

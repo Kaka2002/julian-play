@@ -44,6 +44,7 @@ const normalizados = processos.map((processo) => {
 
     return {
         name: typeof processo?.name === 'string' ? processo.name : '',
+        ...(Number.isInteger(processo?.pid) ? { pid: processo.pid } : {}),
         pm2_env: {
             status: typeof ambiente.status === 'string' ? ambiente.status : '',
             PORT: typeof porta === 'string' || typeof porta === 'number' ? porta : null

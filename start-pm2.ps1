@@ -26,12 +26,6 @@ try {
     Write-Warning "Nao foi possivel verificar o tempo desde o boot: $($_.Exception.Message)"
 }
 
-& $pm2.Source resurrect
-
-if ($LASTEXITCODE -ne 0) {
-    throw "PM2 resurrect terminou com codigo $LASTEXITCODE."
-}
-
 function TestarProcessoPm2Online {
     param([Parameter(Mandatory = $true)][string]$Nome)
 
@@ -88,6 +82,10 @@ function IniciarProcessoPm2SeNecessario {
         return $false
     }
 
+    $porta = if ($ArquivoEcossistema -eq $ecossistemaPainel) { [int]$instalacao.port } else { [int]$master.port }
+    if ($porta -gt 0 -and (Get-NetTCPConnection -State Listen -ErrorAction Stop | Where-Object LocalPort -eq $porta)) {
+        throw "Porta $porta ja ocupada. Inicio duplicado bloqueado."
+    }
     if ($ArquivoEcossistema -eq $ecossistemaPainel) {
         try { LimparLocksPainel -Dados $instalacao.dataDir }
         catch { Write-Warning 'Locks preservados porque nao foi possivel confirmar o perfil livre.' }
@@ -101,6 +99,11 @@ function IniciarProcessoPm2SeNecessario {
     return $true
 }
 
+# Uma execucao por instalacao, inclusive entre sessoes do Windows.
+$diretorioTrava = Join-Path $PSScriptRoot '.tools'
+[void][IO.Directory]::CreateDirectory($diretorioTrava)
+$travaJulian = [IO.File]::Open((Join-Path $diretorioTrava 'supervisao.lock'), 'OpenOrCreate', 'ReadWrite', 'None')
+try {
 $configuracaoInstalacao = Join-Path $PSScriptRoot '.julian-play-install.json'
 $ecossistemaPainel = Join-Path $PSScriptRoot 'ecosystem.config.js'
 $alterouLista = $false
@@ -109,6 +112,22 @@ if (Test-Path -LiteralPath $configuracaoInstalacao -PathType Leaf) {
     $instalacao = Get-Content -LiteralPath $configuracaoInstalacao -Raw | ConvertFrom-Json
     $nomePainel = ([string]$instalacao.appName).Trim()
 
+    # Restaurar o dump somente se nenhum painel ja estiver ativo.
+    $ativosPm2 = @(& $pm2.Source pid $nomePainel 2>$null)
+    if ($LASTEXITCODE -ne 0) { throw 'Consulta ao PM2 falhou.' }
+    if ($nomePainel -eq 'julian-play-admin') { $ativosPm2 += @(& $pm2.Source pid julian-master 2>$null) }
+    if ($LASTEXITCODE -ne 0) { throw 'Consulta ao PM2 falhou.' }
+    if (!($ativosPm2 | Where-Object { ([string]$_).Trim() -match '^[1-9][0-9]*$' })) {
+        if ($instalacao.port) {
+            $portasBoot = @([int]$instalacao.port)
+            if ($nomePainel -eq 'julian-play-admin') { $portasBoot += 9000 }
+            if (Get-NetTCPConnection -State Listen -ErrorAction Stop | Where-Object LocalPort -in $portasBoot) {
+                throw 'Porta ja ocupada antes de restaurar PM2.'
+            }
+        }
+        & $pm2.Source resurrect
+        if ($LASTEXITCODE -ne 0) { throw 'Falha ao restaurar PM2.' }
+    }
     if ($nomePainel) {
         if (IniciarProcessoPm2SeNecessario -Nome $nomePainel -ArquivoEcossistema $ecossistemaPainel) {
             $alterouLista = $true
@@ -139,3 +158,5 @@ if ($alterouLista) {
         throw "PM2 save terminou com codigo $LASTEXITCODE."
     }
 }
+
+} finally { $travaJulian.Dispose() }
