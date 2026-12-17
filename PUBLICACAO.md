@@ -1,5 +1,7 @@
 # Publicação oficial — Julian Play
 
+Antes de entregar comandos de commit, push ou deploy, execute `npm run test:entrega` no Node 20.20.2 até todos os testes internos e de navegador passarem sem erros. Confirme o novo comprovante DPAPI para as fontes atuais. Verifique também que os novos testes funcionam com segurança no Ubuntu da CI, incluindo proteção de plataforma para chamadas exclusivas do Windows. A aprovação local deve preceder a entrega dos comandos.
+
 1. Confira versão em `package.json`, lockfile e referências da entrega. Após patch 100, incremente a versão intermediária e zere o patch. Atualize contexto e auditoria com comportamento, testes e pendências.
 2. Confira `git status`, revise o diff e execute `git diff --check`. Valide a sintaxe dos arquivos alterados.
    No Windows, confirme que a regressão em `tests/recuperacao-admin.test.js` analisou os três scripts completos com `powershell.exe` 5.1. Uma validação apenas no PowerShell 7 não cobre o interpretador do deploy.

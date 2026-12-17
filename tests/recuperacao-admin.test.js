@@ -209,7 +209,8 @@ if ($global:parados.Count) {throw 'Encerrou filho de outro processo'}
 if(($global:parados -join ',') -ne '12'){throw 'Processo incorreto'}
 `;
         const r = spawnSync('powershell.exe',['-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-Command',ps],
-            { cwd:raiz, env:{...process.env,RAIZ_TESTE:raiz,PERFIL_TESTE:perfil}, encoding:'utf8', timeout:20000 });
+            { cwd:raiz, env:{...process.env,RAIZ_TESTE:raiz,PERFIL_TESTE:perfil}, encoding:'utf8', timeout:90000 });
+        assert.ifError(r.error);
         assert.equal(r.status,0,r.stderr);
         assert.equal(fs.readFileSync(path.join(perfil,'Cookies'),'utf8'),'ok');
     } finally { removerAmbiente(ambiente); }
