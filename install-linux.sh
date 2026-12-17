@@ -21,6 +21,24 @@ for host in "$admin" "$master"; do
 done
 [[ ! -e /etc/nginx/sites-enabled/julian-play ]] || exit 2
 umask 022
+# Swap dedicado para VMs pequenas. Preserve qualquer swap existente.
+if [[ ! -e /swapfile ]]; then
+    install -m 600 /dev/null /swapfile
+    if ! fallocate -l 4G /swapfile; then
+        dd if=/dev/zero of=/swapfile bs=1M count=4096 status=none
+    fi
+    mkswap /swapfile
+fi
+[[ -f /swapfile && ! -L /swapfile && $(stat -c %s /swapfile) == 4294967296 ]] || { echo 'Swap existente diferente de 4 GiB; confira manualmente.' >&2; exit 1; }
+chmod 600 /swapfile
+if ! swapon --show=NAME --noheadings | grep -Fxq /swapfile; then
+    swapon /swapfile
+fi
+if ! grep -Eq '^/swapfile[[:space:]]' /etc/fstab; then
+    printf '/swapfile none swap sw 0 0\n' >> /etc/fstab
+fi
+printf 'vm.swappiness=10\n' > /etc/sysctl.d/99-julian-play-swap.conf
+sysctl -p /etc/sysctl.d/99-julian-play-swap.conf
 apt-get update
 apt-get install -y ca-certificates curl git build-essential python3 sqlite3 nginx certbot python3-certbot-nginx snapd xz-utils
 if [[ $(node -v 2>/dev/null || true) != v20.20.2 ]]; then

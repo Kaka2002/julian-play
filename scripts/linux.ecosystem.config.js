@@ -4,6 +4,11 @@ const admin = require('../ecosystem.config').apps[0];
 const master = require('../master/ecosystem.config').apps[0];
 const settings = require('../.julian-play-install.json');
 const data = '/var/lib/julian-play';
+// Limita o heap V8 de cada painel. Chromium tem limite de renderizadores no Linux.
+admin.node_args = ['--max-old-space-size=256'];
+master.node_args = ['--max-old-space-size=192'];
+admin.max_memory_restart = '400M';
+master.max_memory_restart = '300M';
 const common = { TRUST_PROXY: '1', PANEL_COOKIE_SECURE: '1', TZ: 'America/Sao_Paulo' };
 Object.assign(admin.env, common, {
     DB_PATH: data + '/admin/clientes.db',

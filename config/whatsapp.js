@@ -255,6 +255,7 @@ function obterPuppeteerArgs() {
 
     return [
         ...argsBase,
+        ...(process.platform === 'linux' ? ['--renderer-process-limit=2'] : []),
         '--no-sandbox',
         '--disable-setuid-sandbox',
         '--disable-dev-shm-usage',
