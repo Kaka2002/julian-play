@@ -253,6 +253,40 @@ Write-Output 'ok'
     assert.doesNotMatch(fonte,/startOrReload/);
 });
 
+test('parada presa força somente o Node registrado e preserva PID reutilizado', {skip:process.platform!=='win32'}, () => {
+    const fonte = fs.readFileSync('update-windows.ps1','utf8');
+    const funcao = fonte.slice(fonte.indexOf('function ConcluirParadaJulian'),fonte.indexOf('function EncerrarNodeOrfao'));
+    const script = funcao + `
+$ErrorActionPreference='Stop'
+$inicio=Get-Date
+$global:encerrados=@()
+function Get-Process($Id) {
+    if ($global:encerrados -contains $Id) { return }
+    $p=[pscustomobject]@{Id=$Id;ProcessName='node';StartTime=$inicio;Handle=1;HasExited=$false}
+    if ($Id -eq 43) { $p.StartTime=$inicio.AddSeconds(10) }
+    Add-Member -InputObject $p -MemberType ScriptMethod -Name WaitForExit -Value { $global:encerrados -contains $this.Id }
+    $p
+}
+function Stop-Process($InputObject,[switch]$Force) {
+    if (!$Force) { throw 'Faltou parada forcada' }
+    $global:encerrados+=$InputObject.Id
+}
+$env:PM2_HOME=$env:TEMP
+function Test-Path { $true }
+function Get-ChildItem { foreach ($n in 'teste-1.pid','teste-2.pid','teste-outro-1.pid') { @{Name=$n;FullName=$n} } }
+function Get-Content($LiteralPath) { if ($LiteralPath -eq 'teste-2.pid') { return '43' }; '42' }
+function Remove-Item($LiteralPath) { $global:removidos+=@($LiteralPath) }
+$global:removidos=@()
+$arvore=@(foreach ($idTeste in 42,43) { @{ProcessId=$idTeste;CreationDate=$inicio;Name='node.exe'} })
+ConcluirParadaJulian @{nome='teste';arvore=$arvore;pidOriginal=42}
+if (($global:encerrados -join ',') -ne '42') { throw 'Processos incorretos' }
+if (($global:removidos -join ',') -ne 'teste-1.pid') { throw 'Arquivo PID incorreto' }
+`;
+    const r=spawnSync('powershell.exe',['-NoProfile','-NonInteractive','-EncodedCommand',Buffer.from(script,'utf16le').toString('base64')],{encoding:'utf8'});
+    assert.ifError(r.error);
+    assert.equal(r.status,0,r.stderr);
+});
+
 test('supervisor local não cria outro bot no Admin Windows', {skip:process.platform!=='win32'}, () => {
     const ambiente = criarAmbiente();
     try {

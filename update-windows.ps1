@@ -99,7 +99,7 @@ function ObterListaPm2($pm2, $node) {
         if ($LASTEXITCODE -ne 0) {
             throw "Nao foi possivel normalizar a lista do PM2: $saidaNormalizada"
         }
-        return @($saidaNormalizada | ConvertFrom-Json)
+        foreach ($registro in (ConvertFrom-Json -InputObject $saidaNormalizada)) { $registro }
     } finally {
         if (Test-Path -LiteralPath $arquivoTemporario) {
             Remove-Item -LiteralPath $arquivoTemporario -Force
@@ -180,36 +180,49 @@ function ObterEstadoProcessos($pm2, $node, [string[]]$nomes) {
     return $porNome
 }
 
-function EncerrarProcessosResiduaisJulian([string[]]$raizes, [int]$TempoMaximoSegundos = 60) {
-    $raizesValidas = @($raizes |
-        Where-Object { $_ -and (Test-Path -LiteralPath $_) } |
-        ForEach-Object { [IO.Path]::GetFullPath($_).TrimEnd('\') } |
-        Select-Object -Unique)
-    if ($raizesValidas.Count -eq 0) { return }
+function ObterArvoreJulian($estado) {
+    $lista = @(Get-CimInstance Win32_Process -ErrorAction Stop)
+    $raiz = $lista | Where-Object ProcessId -eq $estado.pidOriginal
+    if (!$raiz -or $raiz.Name -ne 'node.exe' -or
+        [Math]::Abs(($raiz.CreationDate - $estado.inicioOriginal).TotalMilliseconds) -gt 1) {
+        throw "Identidade do Node mudou para $($estado.nome)."
+    }
+    $fila = [Collections.Queue]::new()
+    $fila.Enqueue($raiz)
+    while ($fila.Count) {
+        $pai = $fila.Dequeue()
+        $pai
+        foreach ($filho in $lista | Where-Object { $_.ParentProcessId -eq $pai.ProcessId -and $_.CreationDate -ge $pai.CreationDate -and $_.Name -in 'node.exe','chrome.exe' }) {
+            $fila.Enqueue($filho)
+        }
+    }
+}
 
-    $limite = (Get-Date).AddSeconds([Math]::Max(10, $TempoMaximoSegundos))
-    do {
-        $processos = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue |
-            Where-Object {
-                $linhaComando = $_.CommandLine
-                $_.ProcessId -ne $PID -and
-                $_.Name -in @('node.exe', 'chrome.exe') -and
-                $linhaComando -and
-                ($raizesValidas | Where-Object { $linhaComando -like "*$_*" })
-            })
-        if ($processos.Count -eq 0) { return }
-        foreach ($processo in $processos) {
-            try {
-                Write-Host "Encerrando processo residual $($processo.Name) PID $($processo.ProcessId)." -ForegroundColor Yellow
-                Stop-Process -Id $processo.ProcessId -Force -ErrorAction Stop
-            } catch {
-                Write-Warning "Nao foi possivel encerrar o PID $($processo.ProcessId): $($_.Exception.Message)"
+function ConcluirParadaJulian($estado) {
+    $limite = (Get-Date).AddSeconds(10)
+    foreach ($identidade in $estado.arvore) {
+        $alvo = Get-Process -Id $identidade.ProcessId -ErrorAction SilentlyContinue
+        if (!$alvo) { continue }
+        # Abra o handle antes de verificar o inicio para proteger contra reuso do PID.
+        try { $null = $alvo.Handle } catch { if ($alvo.HasExited) { continue }; throw }
+        if ($alvo.HasExited -or ($alvo.ProcessName + '.exe') -ne $identidade.Name -or
+            [Math]::Abs(($alvo.StartTime - $identidade.CreationDate).TotalMilliseconds) -gt 1) { continue }
+        $restante = [int][Math]::Max(0,($limite - (Get-Date)).TotalMilliseconds)
+        if (!$alvo.WaitForExit($restante)) {
+            Stop-Process -InputObject $alvo -Force -ErrorAction Stop
+            if (!$alvo.WaitForExit(10000)) { throw "Parada incompleta de $($estado.nome)." }
+        }
+    }
+    $pasta = Join-Path $env:PM2_HOME 'pids'
+    if (Test-Path -LiteralPath $pasta) {
+        foreach ($arquivo in Get-ChildItem -LiteralPath $pasta -File -Filter "$($estado.nome)-*.pid") {
+            if ($arquivo.Name -notmatch ('^' + [regex]::Escape($estado.nome) + '-[0-9]+\.pid$')) { continue }
+            if ((Get-Content -LiteralPath $arquivo.FullName -Raw).Trim() -eq [string]$estado.pidOriginal -and
+                !(Get-Process -Id $estado.pidOriginal -ErrorAction SilentlyContinue)) {
+                Remove-Item -LiteralPath $arquivo.FullName -Force -ErrorAction Stop
             }
         }
-        Start-Sleep -Seconds 2
-    } while ((Get-Date) -lt $limite)
-    $nomes = ($processos | ForEach-Object { "$($_.Name) PID $($_.ProcessId)" }) -join ', '
-    throw "Processos residuais continuam ativos apos aguardar o encerramento: $nomes."
+    }
 }
 
 function EncerrarNodeOrfaoNaPortaDaInstalacao($pm2, [string]$nomeProcesso, [int]$porta) {
@@ -424,18 +437,37 @@ function ConfirmarParadaJulian($pm2, $node, $estados) {
     $ouvintes = @(Get-NetTCPConnection -State Listen -ErrorAction Stop)
     foreach ($estado in $estados.Values | Where-Object { $_.estavaOnline }) {
         $ativos = @($lista | Where-Object { $_.name -eq $estado.nome -and ($_.pid -gt 0 -or $_.pm2_env.status -ne 'stopped') })
+        if (($ativos.Count -or ($ouvintes | Where-Object LocalPort -eq $estado.porta)) -and $pm2) {
+            SolicitarParadaLimitadaJulian $pm2 $node $estado.nome
+            $lista = @(ObterListaPm2 $pm2 $node)
+            $ativos = @($lista | Where-Object { $_.name -eq $estado.nome -and ($_.pid -gt 0 -or $_.pm2_env.status -ne 'stopped') })
+            $ouvintes = @(Get-NetTCPConnection -State Listen -ErrorAction Stop)
+        }
         if ($ativos.Count -or ($ouvintes | Where-Object LocalPort -eq $estado.porta)) {
             throw "Parada incompleta de $($estado.nome). Troca de arquivos bloqueada."
         }
     }
 }
 
+function SolicitarParadaLimitadaJulian($pm2, $node, $nome) {
+    $cli = Join-Path (Split-Path $pm2.Source) 'node_modules\pm2\bin\pm2'
+    if (!(Test-Path -LiteralPath $cli -PathType Leaf)) { throw 'CLI do PM2 nao encontrada junto ao pm2.cmd.' }
+    if ($nome -notmatch '^julian-[a-zA-Z0-9_-]+$') { throw 'Nome PM2 invalido.' }
+    $cliente = Start-Process -FilePath $node.Source -ArgumentList @('"' + $cli + '" stop ' + $nome) -WindowStyle Hidden -PassThru
+    try {
+        if (!$cliente.WaitForExit(20000)) {
+            $cliente.Kill()
+            Write-Warning "PM2 excedeu o prazo de parada de $nome."
+        } elseif ($cliente.ExitCode -ne 0) {
+            Write-Warning "PM2 retornou $($cliente.ExitCode) ao parar $nome."
+        }
+    } finally { $cliente.Dispose() }
+}
+
 function PararProcessosOnline($pm2, $estados) {
     foreach ($estado in $estados.Values | Where-Object { $_.estavaOnline }) {
         Write-Host "Parando $($estado.nome)..." -ForegroundColor Yellow
-        & $pm2.Source stop $estado.nome | Out-Null
-        $codigoSaida = $LASTEXITCODE
-        if ($codigoSaida -ne 0) { throw "Nao foi possivel parar $($estado.nome). Codigo $codigoSaida." }
+        SolicitarParadaLimitadaJulian $pm2 $node $estado.nome
     }
     Start-Sleep -Seconds 3
 }
@@ -593,22 +625,15 @@ try {
 
     Etapa 'Parando somente os processos que estavam online'
     $estadosAntes = ObterEstadoProcessos $pm2 $node $processosJulian
+    foreach ($estado in $estadosAntes.Values | Where-Object { $_.estavaOnline }) {
+        $estado | Add-Member -NotePropertyName arvore -NotePropertyValue @(ObterArvoreJulian $estado)
+    }
     $parouProducao = $true
     PararProcessosOnline $pm2 $estadosAntes
     foreach ($estado in $estadosAntes.Values | Where-Object { $_.estavaOnline }) {
-        [void](EncerrarNodeOrfaoNaPortaDaInstalacao $pm2 $estado.nome $estado.porta)
+        ConcluirParadaJulian $estado
     }
     ConfirmarParadaJulian $pm2 $node $estadosAntes
-
-    $raizesProcessos = [System.Collections.Generic.List[string]]::new()
-    $raizesProcessos.Add($diretorioProjeto)
-    $raizesProcessos.Add($PastaDados)
-    $arquivoMasterProcessos = Join-Path $diretorioProjeto '.julian-master-install.json'
-    if (Test-Path -LiteralPath $arquivoMasterProcessos) {
-        $configMasterProcessos = Get-Content -LiteralPath $arquivoMasterProcessos -Raw | ConvertFrom-Json
-        if ($configMasterProcessos.clientsDir) { $raizesProcessos.Add([string]$configMasterProcessos.clientsDir) }
-    }
-    EncerrarProcessosResiduaisJulian $raizesProcessos.ToArray()
 
     # Uma instancia Node iniciada manualmente ou por um daemon PM2 antigo pode
     # sobreviver sem aparecer no jlist atual. Pela porta exclusiva da instalacao
@@ -681,10 +706,15 @@ try {
                 $atual = $listaAtualRollback | Where-Object { $_.name -eq $estado.nome } | Select-Object -First 1
                 if (-not $atual -or ($atual.pm2_env.status -eq 'stopped' -and !$atual.pid)) { continue }
                 Write-Host "Parando $($estado.nome) para rollback..." -ForegroundColor Yellow
-                & $pm2.Source stop $estado.nome | Out-Null
-                $codigoSaida = $LASTEXITCODE
-                if ($codigoSaida -ne 0) { throw "Nao foi possivel parar $($estado.nome) para rollback. Codigo $codigoSaida." }
+                if ($atual.pid -gt 0 -and $atual.pm2_env.status -eq 'online') {
+                    ConfirmarTitularJulian $atual $estado.porta
+                    $estado.pidOriginal = [int]$atual.pid
+                    $estado.inicioOriginal = (Get-Process -Id $atual.pid -ErrorAction Stop).StartTime
+                    $estado.arvore = @(ObterArvoreJulian $estado)
+                }
+                SolicitarParadaLimitadaJulian $pm2 $node $estado.nome
             }
+            foreach ($estado in $estadosAntes.Values | Where-Object { $_.estavaOnline }) { ConcluirParadaJulian $estado }
             # Nenhum processo pode usar os modulos durante a reversao.
             ConfirmarParadaJulian $pm2 $node $estadosAntes
             if ($atualizouCodigo) {

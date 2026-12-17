@@ -1,5 +1,9 @@
 # Contexto operacional — Julian Play
 
+## 1.4.47 — Parada antes do backup
+
+- A CI da 1.4.46 aprovou `fffd53ae`. O deploy e a reversão bloquearam a troca de arquivos após a parada incompleta do Admin. O atualizador da 1.4.47 registra PID, criação e descendentes Node/Chrome do titular de cada porta antes da parada. Confere novamente a identidade antes do encerramento forçado, remove o PID obsoleto da instância e consulta PM2 e ouvintes antes do backup.
+
 ## 1.4.46 — Supervisão PM2 no Windows
 
 - O deploy de `b837ebf1` parou na leitura do atualizador, antes de interromper serviços. Em `ObterEstadoProcessos`, a subexpressão `$(if (...){ ... })` preserva o horário de início para PID positivo e retorna nulo nos demais casos. A regressão em `tests/recuperacao-admin.test.js` analisa os scripts inteiros de deploy, atualização e boot com Windows PowerShell 5.1 sem executá-los.
