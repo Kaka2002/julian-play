@@ -33,6 +33,7 @@ function DeveIgnorarCaminho($item) {
 
     foreach ($parte in $partes) {
         if ($pastasIgnoradas -contains $parte) { return $true }
+        if ($parte -like '.baileys_auth*') { return $true }
         if ($parte -like '.wwebjs_auth*') { return $true }
         if ($parte -like '.wwebjs_cache*') { return $true }
     }

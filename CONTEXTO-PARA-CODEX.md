@@ -1,3 +1,9 @@
+## 1.4.50 — Migração Baileys
+
+- Referência 1.4.49, 08ed22cc, e stash Baileys 93a4d435. Adaptador em config/whatsapp.js mantém horários de São Paulo, limite de reconexões e bloqueio após logout. LID exige mapeamento real. Novo QR manual preserva a sessão anterior em pasta privada.
+- Dependências fixadas em package.json e lockfile para Node 20. Proteção de sessões em instalação, pacote, provisionamento e importação. Regressões em tests/baileys-adaptador.test.js e testes de saúde.
+- Pareamento, digitação e entrega física de teste confirmados pelo titular às 11:08 e 11:12. Integração 1.4.50 validada com 297 testes internos e 29 de navegador. DPAPI confirmado. Sem reinício dos painéis. Ferramenta e dados temporários do teste encerrados. Snapshot rastreado seguro preservado.
+
 # Contexto operacional — Julian Play
 
 ## Renovação diária em São Paulo

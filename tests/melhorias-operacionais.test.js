@@ -304,40 +304,13 @@ test('inicializacao do WhatsApp possui recuperacao segura e limitada', () => {
     assert.match(bot, /limparSessao: false/);
 });
 
-test('WhatsApp usa Web atual por padrão, permite cache explícito e não repete texto sem resposta', () => {
+test('WhatsApp usa Baileys sem repetir texto sem resposta', () => {
     const whatsapp = fs.readFileSync(path.join(__dirname, '..', 'config', 'whatsapp.js'), 'utf8');
     const clientes = fs.readFileSync(path.join(__dirname, '..', 'routes', 'clientesRoute.js'), 'utf8');
-    assert.match(whatsapp, /WWEBJS_WEB_VERSION/);
-    assert.doesNotMatch(whatsapp, /2\.3000\.1047557390/);
-    assert.match(whatsapp, /if \(!WEB_VERSION_PIN\) return ''/);
-    assert.match(whatsapp, /webVersionCache: \{ type: 'none' \}/);
-    assert.match(whatsapp, /webVersionCache:\s*\{/);
-    assert.match(whatsapp, /strict:\s*true/);
-    const vm = require('node:vm');
-    const configuracao = whatsapp.slice(whatsapp.indexOf('const DATA_DIR ='), whatsapp.indexOf('const TAKEOVER_ATIVO ='));
-    const perfilRecuperado = '.wwebjs_auth-recuperado';
-    const usarVersaoAtual = vm.runInNewContext(configuracao + '; [AUTH_DATA_PATH, WEB_VERSION_CACHE_ATIVO];', {
-        process: { env: { DATA_DIR: 'dados' } },
-        __dirname,
-        path,
-        fs: {
-            readFileSync: () => JSON.stringify({ perfil: perfilRecuperado, usarVersaoAtual: true, versaoWeb: '2.3000.1' }),
-            existsSync: () => true
-        }
-    });
-    assert.equal(usarVersaoAtual[0], path.join('dados', perfilRecuperado));
-    assert.equal(usarVersaoAtual[1], false);
-    const politica = whatsapp.slice(whatsapp.indexOf('const WEB_VERSION_PIN ='), whatsapp.indexOf('const TAKEOVER_ATIVO ='));
-    for (const [env, recuperacao, esperado] of [
-        [{}, {}, false],
-        [{ WWEBJS_WEB_VERSION: 'versao-teste' }, {}, true],
-        [{}, { versaoWeb: '2.3000.1' }, true]
-    ]) {
-        const contexto = { process: { env }, recuperacao, path, fs: { existsSync: () => true }, CACHE_DATA_PATH: 'cache', PROJECT_CACHE_DATA_PATH: 'projeto' };
-        vm.createContext(contexto);
-        vm.runInContext(politica + '; resultado = WEB_VERSION_CACHE_ATIVO;', contexto);
-        assert.equal(contexto.resultado, esperado);
-    }
+    assert.match(whatsapp, /carregarBiblioteca = \(\) => import\('@whiskeysockets\/baileys'\)/);
+    assert.match(whatsapp, /useMultiFileAuthState\(AUTH_DATA_PATH\)/);
+    assert.match(whatsapp, /markOnlineOnConnect: false/);
+    assert.match(whatsapp, /logoutDetectado/);
     assert.match(clientes, /waitUntilMsgSent:\s*true/);
     assert.match(clientes, /nao repetindo para evitar duplicidade/);
 });

@@ -213,6 +213,7 @@ function AtualizarPastaInstalacaoEmUso([string]$pastaAtual, [string]$pastaNova, 
     $pastasIgnoradas = @(
         'node_modules',
         '.git',
+        '.baileys_auth*',
         '.wwebjs_auth',
         '.wwebjs_cache',
         '.wwebjs_auth_backup',

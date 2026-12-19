@@ -22,6 +22,7 @@ try {
     $proibidos = Get-ChildItem -LiteralPath $testeRaiz -Recurse -Force -ErrorAction Stop |
         Where-Object {
             $_.Name -eq '.git' -or
+            $_.Name -like '.baileys_auth*' -or
             $_.Name -eq '.wwebjs_auth' -or
             $_.Extension -eq '.db' -or
             $_.Name -match '(^|\\)(backups?|dados)$'

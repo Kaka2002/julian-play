@@ -40,7 +40,7 @@ async function comPrazo(operacao, ms) {
     } finally { clearTimeout(timer); }
 }
 
-function supervisionar(cliente, limite, falhar, intervalo = 5000) {
+function supervisionar(cliente, limite, falhar, intervalo = 5000, falhasLimite = 2) {
     let sondando = false;
     let falhas = 0;
     let encerrado = false;
@@ -55,7 +55,7 @@ function supervisionar(cliente, limite, falhar, intervalo = 5000) {
             falhas = 0;
         } catch {
             // Uma navegação normal pode substituir o contexto de execução.
-            if (++falhas >= 2) parar(true);
+            if (++falhas >= falhasLimite) parar(true);
         } finally { sondando = false; }
     }, intervalo);
     function parar(falhou = false) {

@@ -21,7 +21,7 @@ test('Chromium do Ubuntu em ARM64 e x64 precede o fallback', () => {
         assert.equal(detectar(p => p === exe), exe);
     }
     assert.equal(detectar(() => false), undefined);
-    assert.match(fs.readFileSync('config/whatsapp.js', 'utf8'), /detectarChromiumLinux\(\)/);
+    assert.doesNotMatch(fs.readFileSync('config/whatsapp.js', 'utf8'), /new Client\(/);
 });
 
 test('PowerShell 5.1 gera e analisa restauração sem executar o snapshot', { skip: !win }, () => {

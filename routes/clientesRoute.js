@@ -4733,7 +4733,7 @@ function normalizarTelefoneClienteWhatsApp(clienteOuTelefone = {}) {
 
     if (ddi) {
         const numeroComDdi = telefone.startsWith(ddi) ? telefone : `${ddi}${telefone}`;
-        return normalizarTelefone(numeroComDdi);
+        return normalizarTelefone(`+${numeroComDdi}`);
     }
 
     return normalizarTelefone(telefone);
@@ -5398,7 +5398,7 @@ async function enviarCampanhaAmizadeParaCliente(client, cliente, imagemCampanha,
                 intervaloMaximoSegundos: 5
             }
         }
-    ));
+    ),true);
 
     return {
         ...envio,
@@ -5527,8 +5527,8 @@ async function executarCampanhaAmizadeEmLotes(opcoes = {}) {
             const telefonesSelecionados=new Set();
             for (const cliente of todosClientes) {
                 const telefone = normalizarTelefoneClienteWhatsApp(cliente);
-                const celular=require('../services/campanhaValidadeService').telefoneCampanha(telefone);
-                if(celular&&(telefonesSelecionados.has(celular)||await require('../services/campanhaValidadeService').jaRecebeu(edicao.id,celular))){
+                const celular=require('../services/campanhaValidadeService').telefoneCampanha(telefone,true);
+                if(celular&&(telefonesSelecionados.has(celular)||await require('../services/campanhaValidadeService').jaRecebeu(edicao.id,celular,true))){
                     campanhaAmizadeExecucao.jaEnviados+=1;
                     await registrarItemCampanha(campanhaAmizadeExecucao.id,cliente,{telefone:celular,status:'ja_enviado',motivo:'mesmo celular de outro cadastro nesta campanha'});
                     continue;
@@ -5608,7 +5608,7 @@ async function executarCampanhaAmizadeEmLotes(opcoes = {}) {
                 const telefone = normalizarTelefoneClienteWhatsApp(cliente);
 
                 try {
-                    if(await require('../services/campanhaValidadeService').jaRecebeu(edicao.id,telefone)){
+                    if(await require('../services/campanhaValidadeService').jaRecebeu(edicao.id,telefone,true)){
                         campanhaAmizadeExecucao.jaEnviados+=1;await atualizarItemCampanha(cliente._campanhaItemId,{status:'ja_enviado',motivo:'celular já reservado ou enviado nesta edição'});continue;
                     }
                     const envioCampanha = await enviarCampanhaAmizadeParaCliente(client,cliente,imagemCampanha,telefoneInstalacao,'Campanha de indicação em lote',edicao.id);
@@ -10416,8 +10416,8 @@ async function renderizarPaginaCampanhas(req, res) {
     const campanhaIndicacao=await obterCampanhaAtiva();
     const celularesPrevistos=new Set();
     for (const cliente of clientesElegiveis) {
-        const celular=require('../services/campanhaValidadeService').telefoneCampanha(normalizarTelefoneClienteWhatsApp(cliente));
-        if(celularesPrevistos.has(celular)||campanhaIndicacao&&await require('../services/campanhaValidadeService').jaRecebeu(campanhaIndicacao.id,celular)){previsaoCampanha.repetidos=(previsaoCampanha.repetidos||0)+1;continue;}
+        const celular=require('../services/campanhaValidadeService').telefoneCampanha(normalizarTelefoneClienteWhatsApp(cliente),true);
+        if(celularesPrevistos.has(celular)||campanhaIndicacao&&await require('../services/campanhaValidadeService').jaRecebeu(campanhaIndicacao.id,celular,true)){previsaoCampanha.repetidos=(previsaoCampanha.repetidos||0)+1;continue;}
         if(celular)celularesPrevistos.add(celular);
         if (!normalizarTelefone(cliente.telefone)) {
             previsaoCampanha.semTelefone += 1;
@@ -11187,7 +11187,7 @@ async function prepararEnvioCartaoFestivo({ tema, modelo, imagem, publico, texto
         };
         for (const cliente of clientes) {
             validarHorario();
-            const telefone = require('../services/campanhaValidadeService').telefoneCampanha(normalizarTelefoneClienteWhatsApp(cliente));
+            const telefone = require('../services/campanhaValidadeService').telefoneCampanha(normalizarTelefoneClienteWhatsApp(cliente),true);
             const agora = Date.now();
             const itemId = telefone && await reservarEnvioFestas(campanha.id, chave, cliente, telefone,
                 new Date(`${agoraSaoPauloInput().slice(0, 10)}T00:00:00-03:00`).toISOString(),
@@ -11208,7 +11208,7 @@ async function prepararEnvioCartaoFestivo({ tema, modelo, imagem, publico, texto
                             const atual = await buscarClientePorId(cliente.id);
                             if (!atual || Number(atual.whatsappMarketingConsentimento) !== 1 || atual.whatsappOptOutEm ||
                                 atual.status !== 'ativo' || clienteEhTeste(atual) ||
-                                require('../services/campanhaValidadeService').telefoneCampanha(normalizarTelefoneClienteWhatsApp(atual)) !== telefone) {
+                                require('../services/campanhaValidadeService').telefoneCampanha(normalizarTelefoneClienteWhatsApp(atual),true) !== telefone) {
                                 throw new Error('Cadastro não autorizado para a campanha.');
                             }
                         }

@@ -66,6 +66,7 @@ function normalizarTelefone(telefone) {
     let numeros = textoOriginal.replace(/\D/g, '');
 
     if (!numeros) return '';
+    if (textoOriginal.startsWith('+')) return /^\d{10,15}$/.test(numeros) ? numeros : '';
     if (textoOriginal.includes('@lid') || (numeros.length > 13 && !numeros.startsWith('55'))) {
         return '';
     }

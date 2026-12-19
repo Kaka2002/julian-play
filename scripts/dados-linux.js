@@ -13,7 +13,7 @@ function copiar(origem, destino) {
     if (tipo.isDirectory()) {
         fs.mkdirSync(destino, { mode: 0o700 });
         for (const nome of fs.readdirSync(origem)) {
-            if (/^(?:\.?wwebjs|\.lume-whatsapp|singleton)|\.(?:pid|lock|exe|cmd|ps1|c?js)$/i.test(nome)) continue;
+            if (/^(?:\.?wwebjs|\.baileys_auth|\.lume-whatsapp|singleton)|\.(?:pid|lock|exe|cmd|ps1|c?js)$/i.test(nome)) continue;
             copiar(path.join(origem, nome), path.join(destino, nome));
         }
     } else if (tipo.isFile()) {

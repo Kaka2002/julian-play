@@ -74,60 +74,38 @@ test('sonda detecta página encerrada e limita inicialização sem página', asy
     await new Promise(resolve => supervisionar({}, 5, resolve));
 });
 
-test('auth timeout e Client.inject limpam cache da instância e interrompem a repetição', () => {
+test('Baileys preserva credenciais no logout e exige ação manual', () => {
     const ambiente = criarAmbiente();
     try {
         const r = executarIsolado(`
-        const assert = require('node:assert/strict');
-        const fs = require('fs'), path = require('path');
-        const perfil = path.join(process.env.DATA_DIR,'.wwebjs_auth','session-julianplay');
-        const outro = perfil+'-outro';
-        const caches = ['Cache','Code Cache','Service Worker/CacheStorage','Service Worker/ScriptCache'];
-        const dados = ['IndexedDB','Local Storage','Network/Cookies','Service Worker/Database'];
-        for(const dir of [perfil,outro]) for(const nome of [...caches,...dados]){
-            const pasta=path.join(dir,'Default',nome);
-            fs.mkdirSync(pasta,{recursive:true});
-            fs.writeFileSync(path.join(pasta,'teste'),'preservar');
-        }
-        let total=0, fechamentos=0, concluida;
-        // Simular somente a consulta externa a processos do Windows.
-        require('child_process').execFile = (exe,args,opts,cb)=>cb(null,'');
-        const controle = require('./config/saudeNavegador');
-        const real = controle.limparPerfil;
-        controle.limparPerfil = async dir=>{
-            assert.equal(dir,perfil);
-            assert.equal(fechamentos,++total);
-            await real(dir);
-            concluida();
-        };
-        const lib=require('whatsapp-web.js');
-        lib.Client=class extends require('events').EventEmitter {
-            constructor(opts){super();assert.ok(opts.authTimeoutMs<=60000)}
-            async initialize(){await this.inject()}
-            async inject(){throw total ? Error('Waiting failed: 300000ms exceeded at Client.inject') : 'auth timeout'}
-            async destroy(){fechamentos++}
-        };
-        require('./services/compatibilidadeMidiaService').instalarCompatibilidadeMidia=()=>{};
+        const assert=require('node:assert/strict');
+        const {EventEmitter}=require('node:events');
+        const fs=require('node:fs'), path=require('node:path');
+        const pasta=path.join(process.env.DATA_DIR,'.baileys_auth');
+        fs.mkdirSync(pasta,{recursive:true});
+        fs.writeFileSync(path.join(pasta,'teste'),'preservar');
+        const ev=new EventEmitter(); let fechamentos=0, gravacoes=0;
+        const sock={ev,end:()=>{fechamentos++}};
+        const lib={useMultiFileAuthState:async()=>({state:{},saveCreds:async()=>{gravacoes++}}),
+          makeWASocket:()=>sock,DisconnectReason:{loggedOut:401}};
         const wa=require('./config/whatsapp');
         (async()=>{
-            await require('./database/sqlite').ready;
-            for(let i=0;i<2;i++){
-                const fim=new Promise(resolve=>{concluida=resolve});
-                await Promise.all([fim,wa.iniciarWhatsApp()]);
-                assert.equal(wa.getStatusWhatsApp().preservarPerfil,true);
-                assert.equal((await wa.recuperarWhatsAppAutomaticamente({limparSessao:true})).status,'ignorado');
-                assert.equal(wa.getStatusWhatsApp().status,i?'pareamento_necessario':'erro');
-            }
-            assert.equal((await wa.recuperarWhatsAppAutomaticamente({limparSessao:true})).status,'ignorado');
-            assert.equal(total,2);
-            for(const nome of caches) assert.ok(!fs.existsSync(path.join(perfil,'Default',nome)));
-            for(const dir of [perfil,outro]) for(const nome of dir===perfil?dados:[...dados,...caches]){
-                assert.equal(fs.readFileSync(path.join(dir,'Default',nome,'teste'),'utf8'),'preservar');
-            }
-            await require('./database/sqlite').encerrar();
-            console.log('ok');
+          await require('./database/sqlite').ready;
+          await wa.iniciarWhatsApp({carregarBiblioteca:async()=>lib});
+          ev.emit('creds.update');
+          ev.emit('connection.update',{connection:'open'});
+          assert.equal(wa.getStatusWhatsApp().conectado,true);
+          ev.emit('connection.update',{connection:'close',lastDisconnect:{error:{output:{statusCode:401}}}});
+          await new Promise(resolve=>setImmediate(resolve));
+          assert.equal(wa.getStatusWhatsApp().status,'falha_autenticacao');
+          assert.equal((await wa.recuperarWhatsAppAutomaticamente()).status,'ignorado');
+          assert.equal(fechamentos,1);assert.equal(gravacoes,1);
+          assert.equal(fs.readFileSync(path.join(pasta,'teste'),'utf8'),'preservar');
+          await wa.encerrarWhatsApp();
+          await require('./database/sqlite').encerrar();
+          console.log('ok');
         })().catch(e=>{console.error(e);process.exitCode=1});
-        `, { ambiente, env:{ PUPPETEER_EXECUTABLE_PATH:process.execPath, WWEBJS_AUTH_PATH:'' } });
+        `, { ambiente });
         assert.match(r.stdout,/ok$/);
     } finally { removerAmbiente(ambiente); }
 });

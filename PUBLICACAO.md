@@ -1,5 +1,9 @@
 # Publicação oficial — Julian Play
 
+## 1.4.50 — Baileys
+
+Integração do adaptador Baileys, proteção das sessões e regressões de digitação e fuso. Pareamento, digitação e entrega confirmados pelo titular em instância isolada. Node 20.20.2 aprovou 297 testes internos e 29 de navegador. Comprovante DPAPI válido para estas fontes. Sem reinício dos painéis nesta etapa.
+
 ## Candidato 1.4.49 — blindagem integrada
 
 Integração sobre 4a355631. Node 20.20.2 aprovou 289 testes internos e 29 de navegador. Comprovante DPAPI gerado para estas fontes, válido por 48 horas.

@@ -27,9 +27,9 @@ async function salvarCampanhaModelo(dados){
 }
 async function exigirCampanhaAtiva(edicaoId){const e=await campanhaAtiva();if(!e||edicaoId&&Number(edicaoId)!==Number(e.id))throw new Error('Nenhuma campanha de indicação vigente. Defina a validade e ative uma campanha em Modelos.');return e;}
 function entradaValidade(iso){if(!iso||!Number.isFinite(new Date(iso).getTime()))return '';const p=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date(iso)).map(x=>[x.type,x.value]));return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;}
-function telefoneCampanha(valor){const n=String(valor||'').replace(/\D/g,'');return n.length===10||n.length===11?'55'+n:n;}
-async function enviarUnico(edicaoId,telefone,envio){
-    const destino=telefoneCampanha(telefone);if(!/^\d{10,15}$/.test(destino))throw new Error('Telefone inválido para campanha.');
+function telefoneCampanha(valor, comDdi=false){const original=String(valor||'').trim();const n=original.replace(/\D/g,'');if(comDdi||original.startsWith('+'))return n;return n.length===10||n.length===11?'55'+n:n;}
+async function enviarUnico(edicaoId,telefone,envio,comDdi=false){
+    const destino=telefoneCampanha(telefone,comDdi);if(!/^\d{10,15}$/.test(destino))throw new Error('Telefone inválido para campanha.');
     const c=await conexao();try{await c.run('BEGIN IMMEDIATE');await encerrar(c);
         const [e]=await c.all("SELECT e.id FROM indicacao_campanhas e JOIN modelos_mensagem m ON m.campanhaEdicaoId=e.id WHERE e.id=? AND e.status='ativa' AND m.ativo=1 AND e.validadeEm>?",[edicaoId,new Date().toISOString()]);
         if(!e)throw new Error('Campanha encerrada ou substituída. Nenhuma mensagem enviada.');
@@ -40,5 +40,5 @@ async function enviarUnico(edicaoId,telefone,envio){
     try{const resultado=await envio();await new Promise((ok,no)=>db.run("UPDATE campanha_destinatarios SET estado='enviado' WHERE campanhaEdicaoId=? AND telefone=?",[edicaoId,destino],e=>e?no(e):ok()));return resultado;}
     catch(e){await new Promise(ok=>db.run("UPDATE campanha_destinatarios SET estado='incerto' WHERE campanhaEdicaoId=? AND telefone=?",[edicaoId,destino],()=>ok()));throw e;}
 }
-async function jaRecebeu(edicaoId,telefone){await db.ready;return new Promise((ok,no)=>db.get('SELECT 1 FROM campanha_destinatarios WHERE campanhaEdicaoId=? AND telefone=?',[edicaoId,telefoneCampanha(telefone)],(e,r)=>e?no(e):ok(Boolean(r))));}
+async function jaRecebeu(edicaoId,telefone,comDdi=false){await db.ready;return new Promise((ok,no)=>db.get('SELECT 1 FROM campanha_destinatarios WHERE campanhaEdicaoId=? AND telefone=?',[edicaoId,telefoneCampanha(telefone,comDdi)],(e,r)=>e?no(e):ok(Boolean(r))));}
 module.exports={jaRecebeu,REGRAS,campanhaAtiva,salvarCampanhaModelo,exigirCampanhaAtiva,dataValidade,encerrar,entradaValidade,telefoneCampanha,enviarUnico};

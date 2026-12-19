@@ -1,10 +1,6 @@
 const fs = require('fs');
 const path = require('path');
-const chromium = require('@sparticuz/chromium');
-const detectarChromiumLinux = require('./chromiumLinux');
-const { Client, LocalAuth } = require('whatsapp-web.js');
-const { instalarCompatibilidadeMidia } = require('../services/compatibilidadeMidiaService');
-const { limparPerfil, comPrazo, supervisionar } = require('./saudeNavegador');
+const pino = require('pino');
 const {
     pausarParaAtendente,
     responderMensagem,
@@ -24,50 +20,22 @@ const { registrarComprovanteWhatsapp } = require('../services/pagamentoManualSer
 const { registrarCicloWhatsApp } = require('../services/diagnosticoSessaoWhatsappService');
 
 const DATA_DIR = process.env.DATA_DIR || (process.env.RENDER ? '/var/data' : path.join(__dirname, '..'));
-function lerRecuperacaoWhatsApp() {
-    try {
-        const arquivo = path.join(DATA_DIR, '.wwebjs_auth-recuperacao.json');
-        const dados = JSON.parse(fs.readFileSync(arquivo, 'utf8').replace(/^\uFEFF/, ''));
-        if (typeof dados?.perfil !== 'string' || !/^\.wwebjs_auth-[a-z0-9-]+$/i.test(dados.perfil)) return {};
-        if (dados.usarVersaoAtual === true) return { perfil: dados.perfil, versaoWeb: '' };
-        if (typeof dados.versaoWeb !== 'string' || !/^\d+(?:\.\d+)+$/.test(dados.versaoWeb)) return {};
-        return dados;
-    } catch (erro) {
-        if (erro.code !== 'ENOENT') console.warn('Configuração local de recuperação do WhatsApp inválida.');
-        return {};
-    }
-}
-
-const recuperacao = lerRecuperacaoWhatsApp();
-const AUTH_DATA_PATH = process.env.WWEBJS_AUTH_PATH
-    || path.join(DATA_DIR, recuperacao.perfil || '.wwebjs_auth');
-const CACHE_DATA_PATH = process.env.WWEBJS_CACHE_PATH || path.join(DATA_DIR, '.wwebjs_cache');
-const PROJECT_CACHE_DATA_PATH = process.env.WWEBJS_PROJECT_CACHE_PATH || path.join(__dirname, '..', '.wwebjs_cache');
-// Cache fixo somente por escolha explícita; HTML antigo não deve substituir
-// silenciosamente a versão entregue pelo WhatsApp em todas as inicializações.
-const WEB_VERSION_PIN = String(process.env.WWEBJS_WEB_VERSION || recuperacao.versaoWeb || '').trim();
-const WEB_VERSION_CACHE_PATHS = [...new Set([CACHE_DATA_PATH, PROJECT_CACHE_DATA_PATH])];
-
-function localizarCacheWebFixado() {
-    if (!WEB_VERSION_PIN) return '';
-    for (const cachePath of WEB_VERSION_CACHE_PATHS) {
-        const arquivo = path.join(cachePath, `${WEB_VERSION_PIN}.html`);
-        if (fs.existsSync(arquivo)) return cachePath;
-    }
-
-    return '';
-}
-
-const WEB_VERSION_CACHE_PATH = localizarCacheWebFixado();
-const WEB_VERSION_CACHE_ATIVO = Boolean(WEB_VERSION_CACHE_PATH);
-const TAKEOVER_ATIVO = process.env.WWEBJS_TAKEOVER === 'true';
+const AUTH_DATA_PATH = process.env.BAILEYS_AUTH_PATH || path.join(DATA_DIR, '.baileys_auth');
+const CACHE_DATA_PATH = path.join(DATA_DIR, '.wwebjs_cache');
+const WEB_VERSION_PIN = '';
+const WEB_VERSION_CACHE_ATIVO = false;
+const WEB_VERSION_CACHE_PATH = '';
+const TAKEOVER_ATIVO = false;
 const AUTH_TIMEOUT_MS = Math.min(60000, Math.max(10000, Number(process.env.WWEBJS_AUTH_TIMEOUT_MS) || 60000));
-const PROTOCOL_TIMEOUT_MS = Math.min(60000, Math.max(10000, Number(process.env.PUPPETEER_PROTOCOL_TIMEOUT_MS) || 60000));
-const RECONEXAO_AUTOMATICA_MAX_TENTATIVAS = Math.max(1, Number(process.env.WWEBJS_RECONEXAO_MAX_TENTATIVAS || 3));
-const SESSION_DATA_PATH = path.join(AUTH_DATA_PATH, 'session-julianplay');
+const RECONEXAO_AUTOMATICA_MAX_TENTATIVAS = Math.max(1, Number(process.env.WWEBJS_RECONEXAO_MAX_TENTATIVAS) || 3);
+const PROTOCOL_TIMEOUT_MS = 60000;
 const ARQUIVO_AVISOS_FORA_HORARIO = path.join(DATA_DIR, 'database', 'avisos-fora-horario.json');
-
+const logger = pino({ level: 'silent' });
 let client = null;
+let geracaoConexao = 0;
+let logoutDetectado = false;
+let prazoInicializacao = null;
+let gravacaoCredenciais = Promise.resolve();
 let falhasInjecao = 0;
 let preservarPerfil = false;
 const clientesProntos = new WeakSet();
@@ -104,7 +72,7 @@ function obterHoraSaoPaulo(data = new Date()) {
     const partes = new Intl.DateTimeFormat('pt-BR', {
         timeZone: 'America/Sao_Paulo',
         hour: '2-digit',
-        hour12: false
+        hourCycle: 'h23'
     }).formatToParts(data);
 
     return Number(partes.find(parte => parte.type === 'hour')?.value || '0');
@@ -122,7 +90,7 @@ function obterJanelaForaHorario(data = new Date()) {
         month: '2-digit',
         day: '2-digit',
         hour: '2-digit',
-        hour12: false
+        hourCycle: 'h23'
     }).formatToParts(data);
     const valores = Object.fromEntries(partes.map(parte => [parte.type, parte.value]));
     const hora = Number(valores.hour || 0);
@@ -168,34 +136,19 @@ function registrarPrimeiroAvisoForaHorario(telefone) {
 
 carregarAvisosForaHorario();
 
-class LocalAuthControlado extends LocalAuth {
-    async logout() {
-        // A recuperacao por evento do WhatsApp Web preserva o perfil local.
-        console.log('Logout recebido; perfil local preservado.');
+async function removerSessaoLocal() {
+    await gravacaoCredenciais;
+    try {
+        await fs.promises.rename(AUTH_DATA_PATH, AUTH_DATA_PATH + '.backup-' + require('crypto').randomUUID());
+    } catch (erro) {
+        if (erro.code !== 'ENOENT') throw erro;
     }
 }
 
-async function removerSessaoLocal() {
-    await fs.promises.rm(SESSION_DATA_PATH, {
-        recursive: true,
-        force: true,
-        maxRetries: 8,
-        retryDelay: 750
-    });
-}
-
-async function removerCacheLocal() {
-    await fs.promises.rm(CACHE_DATA_PATH, {
-        recursive: true,
-        force: true,
-        maxRetries: 8,
-        retryDelay: 750
-    });
-}
-
-async function limparClienteDesconectado(clienteAtual, estado = 'desconectado') {
-    if (limpandoCliente || client !== clienteAtual) return;
+async function limparClienteDesconectado(anterior, estado = 'desconectado') {
+    if (limpandoCliente || client !== anterior) return;
     limpandoCliente = true;
+    clearTimeout(prazoInicializacao);
     preservarPerfil = true;
     clearTimeout(tentativaReconexao);
     tentativaReconexao = null;
@@ -204,74 +157,98 @@ async function limparClienteDesconectado(clienteAtual, estado = 'desconectado') 
     inicializando = false;
     qrAtual = '';
     statusWhatsApp = estado;
-    clienteAtual?.pararSupervisao?.(false);
     try {
-        if (clienteAtual) await comPrazo(clienteAtual.destroy(), 5000);
-    } catch {
-        console.warn('Chrome não respondeu ao encerramento normal.');
-    }
-    try {
-        await limparPerfil(SESSION_DATA_PATH);
-    } catch {
-        statusWhatsApp = 'chrome_em_uso';
-        console.warn('Limpeza interrompida. Verifique o Chrome do perfil antes de reconectar.');
-    } finally {
-        clienteAtual?.pararSupervisao?.();
+        await anterior?.destroy();
+        await gravacaoCredenciais;
+    } catch { console.warn('Falha ao encerrar conexão WhatsApp.'); }
+    finally {
         limpandoCliente = false;
-        if (statusWhatsApp !== 'chrome_em_uso') agendarReconexao();
+        if (!logoutDetectado) agendarReconexao();
     }
 }
 
-async function obterExecutablePath() {
-    if (process.env.PUPPETEER_EXECUTABLE_PATH) {
-        if (fs.existsSync(process.env.PUPPETEER_EXECUTABLE_PATH)) {
-            return process.env.PUPPETEER_EXECUTABLE_PATH;
+function jidBaileys(jid) {
+    return String(jid || '').replace(/@c\.us$/, '@s.whatsapp.net');
+}
+function jidPainel(jid) {
+    return String(jid || '').replace(/:\d+(?=@)/, '').replace(/@s\.whatsapp\.net$/, '@c.us');
+}
+
+function criarClienteBaileys(sock, biblioteca) {
+    const fachada = {
+        get info() {
+            const id = jidPainel(sock.user?.id);
+            const user = id.split('@')[0];
+            return { wid: { user, _serialized: id }, me: { user } };
+        },
+        getState: async () => conectado && client === fachada ? 'CONNECTED' : 'DISCONNECTED',
+        destroy: () => sock.end(undefined),
+        getNumberId: async (numero) => {
+            const [resultado] = await sock.onWhatsApp(String(numero).split('@')[0]);
+            const endereco = jidPainel(resultado?.jid);
+            return resultado?.exists ? { _serialized: endereco, user: endereco.split('@')[0] } : null;
+        },
+        getChatById: async (jid) => ({
+            id: { _serialized: jidPainel(jid) },
+            sendStateTyping: () => sock.sendPresenceUpdate('composing', jidBaileys(jid)),
+            sendStateRecording: () => sock.sendPresenceUpdate('recording', jidBaileys(jid)),
+            clearState: () => sock.sendPresenceUpdate('paused', jidBaileys(jid)),
+            sendMessage: (texto, opcoes) => fachada.sendMessage(jid, texto, opcoes)
+        }),
+        enviarEstadoDigitacao: (jid, estado) => sock.sendPresenceUpdate(
+            estado === 'typing' ? 'composing' : 'paused', jidBaileys(jid)
+        ),
+        sendMessage: async (jid, conteudo, opcoes = {}) => {
+            let payload;
+            if (typeof conteudo === 'string') payload = { text: conteudo };
+            else if (conteudo?.data && conteudo?.mimetype) {
+                const buffer = Buffer.from(conteudo.data, 'base64');
+                const mime = conteudo.mimetype;
+                payload = opcoes.sendMediaAsDocument ? { document: buffer, mimetype: mime, fileName: conteudo.filename, caption: opcoes.caption }
+                    : mime.startsWith('image/') ? { image: buffer, caption: opcoes.caption }
+                    : mime.startsWith('video/') ? { video: buffer, caption: opcoes.caption }
+                    : mime.startsWith('audio/') ? { audio: buffer, mimetype: mime }
+                    : { document: buffer, mimetype: mime, fileName: conteudo.filename, caption: opcoes.caption };
+            } else payload = conteudo;
+            const enviada = await sock.sendMessage(jidBaileys(jid), payload, opcoes.quoted ? { quoted: opcoes.quoted } : {});
+            return { id: { _serialized: enviada?.key?.id || '' }, fromMe: true, to: jidPainel(jid), body: typeof conteudo === 'string' ? conteudo : '' };
+        },
+        adaptarMensagem: async (original) => {
+            const key = original.key || {};
+            let remoto = key.remoteJid || '';
+            if (remoto.endsWith('@lid')) {
+                const alternativo = key.remoteJidAlt || '';
+                const pn = alternativo.endsWith('@s.whatsapp.net') ? alternativo
+                    : await sock.signalRepository?.lidMapping?.getPNForLID(remoto).catch(() => null);
+                if (pn) remoto = pn;
+            }
+            const endereco = jidPainel(remoto);
+            const conteudo = biblioteca.normalizeMessageContent(original.message) || {};
+            const tipo = biblioteca.getContentType(conteudo) || '';
+            const midia = ['imageMessage', 'videoMessage', 'audioMessage', 'documentMessage', 'stickerMessage'].includes(tipo);
+            const detalhe = conteudo[tipo] || {};
+            const body = conteudo.conversation || conteudo.extendedTextMessage?.text || detalhe.caption || '';
+            const chat = await fachada.getChatById(endereco);
+            return {
+                client: fachada,
+                chatIdPresenca: key.remoteJid || endereco,
+                id: { _serialized: key.id || '', id: key.id || '', remote: endereco, fromMe: !!key.fromMe },
+                from: key.fromMe ? jidPainel(sock.user?.id) : endereco, to: endereco,
+                fromMe: !!key.fromMe, body, hasMedia: midia,
+                type: midia ? tipo.replace('Message', '') : 'chat',
+                timestamp: Number(original.messageTimestamp || 0), _data: { body, caption: detalhe.caption },
+                getChat: async () => chat,
+                getContact: async () => ({ id: { _serialized: endereco, user: endereco.split('@')[0] }, number: endereco.split('@')[0] }),
+                reply: texto => fachada.sendMessage(endereco, texto, { quoted: original }),
+                delete: () => sock.sendMessage(remoto, { delete: key }),
+                downloadMedia: async () => {
+                    const buffer = await biblioteca.downloadMediaMessage(original, 'buffer', {}, { logger, reuploadRequest: sock.updateMediaMessage });
+                    return { mimetype: detalhe.mimetype, data: buffer.toString('base64'), filename: detalhe.fileName };
+                }
+            };
         }
-
-        console.log('PUPPETEER_EXECUTABLE_PATH nao encontrado, usando deteccao automatica:', process.env.PUPPETEER_EXECUTABLE_PATH);
-    }
-
-    if (process.platform === 'win32') {
-        const caminhosChrome = [
-            'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
-            'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe'
-        ];
-
-        const caminho = caminhosChrome.find(fs.existsSync);
-        if (caminho) return caminho;
-
-        throw new Error('Google Chrome nao encontrado. Instale o Chrome ou defina PUPPETEER_EXECUTABLE_PATH.');
-    }
-
-    if (process.platform === 'linux') {
-        const sistema = detectarChromiumLinux();
-        if (sistema) return sistema;
-    }
-    return chromium.executablePath();
-}
-
-function obterPuppeteerArgs() {
-    const argsBase = process.platform === 'win32' || (process.platform === 'linux' && detectarChromiumLinux()) ? [] : chromium.args;
-
-    return [
-        ...argsBase,
-        ...(process.platform === 'linux' ? ['--renderer-process-limit=2'] : []),
-        '--no-sandbox',
-        '--disable-setuid-sandbox',
-        '--disable-dev-shm-usage',
-        '--disable-gpu',
-        '--disable-extensions',
-        '--disable-default-apps',
-        '--disable-sync',
-        '--disable-background-networking',
-        '--disable-background-timer-throttling',
-        '--disable-renderer-backgrounding',
-        '--disable-features=Translate,AudioServiceOutOfProcess',
-        '--mute-audio',
-        '--hide-scrollbars',
-        '--no-first-run',
-        '--no-zygote'
-    ];
+    };
+    return fachada;
 }
 
 function getMessageId(message) {
@@ -294,15 +271,14 @@ function jaProcessouMensagem(message) {
 }
 
 function agendarReconexao() {
-    if (tentativaReconexao) return;
-
-    if (['aguardando_qr', 'falha_autenticacao', 'pareamento_necessario'].includes(statusWhatsApp)) {
-        console.log(`Reconexao automatica pausada: status ${statusWhatsApp} exige uma acao no celular.`);
+    if (tentativaReconexao || logoutDetectado) return;
+    if (tentativasReconexao >= RECONEXAO_AUTOMATICA_MAX_TENTATIVAS) {
+        console.log('Reconexao automatica interrompida; sessao preservada.');
         return;
     }
 
-    if (tentativasReconexao >= RECONEXAO_AUTOMATICA_MAX_TENTATIVAS) {
-        console.log(`Reconexao automatica interrompida apos ${tentativasReconexao} tentativa(s), preservando a sessao atual.`);
+    if (['aguardando_qr', 'falha_autenticacao', 'pareamento_necessario'].includes(statusWhatsApp)) {
+        console.log(`Reconexao automatica pausada: status ${statusWhatsApp} exige uma acao no celular.`);
         return;
     }
 
@@ -315,7 +291,7 @@ function agendarReconexao() {
         }
 
         tentativasReconexao += 1;
-        console.log(`Tentativa segura de reconexao do WhatsApp (${tentativasReconexao}/${RECONEXAO_AUTOMATICA_MAX_TENTATIVAS}).`);
+        console.log(`Tentativa de reconexao do WhatsApp (${tentativasReconexao}).`);
         iniciarWhatsApp();
     }, 5000);
 }
@@ -656,290 +632,124 @@ async function processarMensagemEmFila(message, options = {}) {
     filasMensagens.set(telefone, proximaFila);
 }
 
-async function iniciarWhatsApp() {
-    if (statusWhatsApp === 'pareamento_necessario') return;
-    if (limpandoCliente) {
-        console.log('Inicializacao pausada: cliente anterior ainda esta sendo limpo');
-        return;
-    }
-
-    if (inicializando) {
-        console.log('Inicializacao do WhatsApp ja esta em andamento');
-        return;
-    }
-
-    if (conectado && client) {
-        console.log('WhatsApp ja esta conectado');
-        return;
-    }
-
-    if (client && ['iniciando', 'autenticado', 'aguardando_qr', 'conectando'].includes(statusWhatsApp)) {
-        console.log(`Cliente WhatsApp ja existe com status ${statusWhatsApp}`);
-        return;
-    }
-
-    let candidato = null;
+async function iniciarWhatsApp({ carregarBiblioteca = () => import('@whiskeysockets/baileys') } = {}) {
+    if (limpandoCliente || inicializando || client || logoutDetectado || ['pareamento_necessario', 'falha_autenticacao'].includes(statusWhatsApp)) return;
+    const geracao = ++geracaoConexao;
     inicializando = true;
     inicializacaoIniciadaEm = Date.now();
     statusWhatsApp = 'iniciando';
     registrarCicloWhatsApp('iniciando');
-
+    let candidato = null;
     try {
-        const executablePath = await obterExecutablePath();
-
-        console.log('Chrome encontrado:', executablePath);
-        if (WEB_VERSION_CACHE_ATIVO) {
-            console.log(`WhatsApp Web fixado em ${WEB_VERSION_PIN} usando cache ${WEB_VERSION_CACHE_PATH}`);
-        } else {
-            console.log('Usando a versao Web atual do WhatsApp, sem cache HTML fixado.');
-        }
-
-        client = new Client({
-            authStrategy: new LocalAuthControlado({
-                clientId: 'julianplay',
-                dataPath: AUTH_DATA_PATH
-            }),
-            takeoverOnConflict: TAKEOVER_ATIVO,
-            takeoverTimeoutMs: 30000,
-            authTimeoutMs: AUTH_TIMEOUT_MS,
-            puppeteer: {
-                executablePath,
-                headless: true,
-                protocolTimeout: PROTOCOL_TIMEOUT_MS,
-                args: obterPuppeteerArgs()
-            },
-            ...(WEB_VERSION_CACHE_ATIVO
-                ? {
-                    webVersion: WEB_VERSION_PIN,
-                    webVersionCache: {
-                        type: 'local',
-                        path: WEB_VERSION_CACHE_PATH,
-                        strict: true
-                    }
-                }
-                : { webVersionCache: { type: 'none' } })
+        const biblioteca = await carregarBiblioteca();
+        const { state, saveCreds } = await biblioteca.useMultiFileAuthState(AUTH_DATA_PATH);
+        if (geracao !== geracaoConexao) return;
+        const sock = biblioteca.makeWASocket({ auth: state, logger, markOnlineOnConnect: false, printQRInTerminal: false, syncFullHistory: false });
+        candidato = criarClienteBaileys(sock, biblioteca);
+        client = candidato;
+        gravacaoCredenciais = Promise.resolve();
+        sock.ev.on('creds.update', () => {
+            if (client !== candidato) return;
+            gravacaoCredenciais = gravacaoCredenciais.then(() => saveCreds())
+                .catch(() => console.warn('Falha ao salvar credenciais WhatsApp.'));
         });
-
-        candidato = client;
-        instalarCompatibilidadeMidia(client);
-        const clienteDestaInicializacao = client;
-        console.log('Iniciando cliente WhatsApp...');
-
-        client.on('loading_screen', (percent, message) => {
-            console.log(`Carregando: ${percent}% - ${message}`);
-        });
-
-        client.on('qr', (qr) => {
-            if (client !== clienteDestaInicializacao || limpandoCliente) return;
-            if (statusWhatsApp !== 'aguardando_qr') registrarCicloWhatsApp('aguardando_qr');
-            client.pararSupervisao?.();
-            inicializando = false;
-            qrAtual = qr;
-            ultimoQrEm = new Date();
-            statusWhatsApp = 'aguardando_qr';
-            console.log('QR Code gerado');
-        });
-
-        client.on('authenticated', () => {
-            if (client !== clienteDestaInicializacao || limpandoCliente) return;
-            if (conectado) return;
-            registrarCicloWhatsApp('autenticado');
-            statusWhatsApp = 'autenticado';
-            qrAtual = '';
-            console.log('Autenticado');
-        });
-
-        client.on('change_state', (state) => {
-            if (client !== clienteDestaInicializacao || limpandoCliente) return;
-            registrarCicloWhatsApp('estado', { estado: state });
-            if (state === 'CONNECTED') {
-                statusWhatsApp = conectado ? 'conectado' : 'conectando';
+        prazoInicializacao = setTimeout(() => {
+            if (client === candidato && inicializando) void limparClienteDesconectado(candidato, 'erro');
+        }, AUTH_TIMEOUT_MS);
+        prazoInicializacao.unref?.();
+        sock.ev.on('connection.update', update => {
+            if (client !== candidato || limpandoCliente) return;
+            if (update.qr) {
+                clearTimeout(prazoInicializacao);
+                if (statusWhatsApp !== 'aguardando_qr') registrarCicloWhatsApp('aguardando_qr');
+                qrAtual = update.qr;
+                ultimoQrEm = new Date();
+                inicializando = false;
+                statusWhatsApp = 'aguardando_qr';
             }
-
-            console.log('Estado alterado:', state);
-        });
-
-        client.on('ready', () => {
-            if (client !== clienteDestaInicializacao || limpandoCliente) return;
-            if (conectado) return;
-
-            client.pararSupervisao?.();
-            falhasInjecao = 0;
-            preservarPerfil = false;
-            clientesProntos.add(clienteDestaInicializacao);
-            conectado = true;
-            registrarCicloWhatsApp('conectado');
-            inicializando = false;
-            statusWhatsApp = 'conectado';
-            qrAtual = '';
-            tentativasReconexao = 0;
-            console.log('WhatsApp conectado');
-        });
-
-        client.on('auth_failure', (msg) => {
-            if (client !== clienteDestaInicializacao || limpandoCliente) return;
-            registrarCicloWhatsApp('falha_autenticacao');
-            conectado = false;
-            inicializando = false;
-            statusWhatsApp = 'falha_autenticacao';
-            if (/auth timeout/i.test(String(msg))) void falhaInjecao();
-            else void limparClienteDesconectado(clienteDestaInicializacao, 'falha_autenticacao');
-        });
-
-        client.on('disconnected', (reason) => {
-            if (client !== clienteDestaInicializacao || limpandoCliente) return;
-            registrarCicloWhatsApp('desconectado', { motivo: reason, logout: reason === 'LOGOUT' });
-            const clienteAtual = clienteDestaInicializacao;
-            conectado = false;
-            inicializando = false;
-            qrAtual = '';
-            statusWhatsApp = 'desconectado';
-            console.log('Desconectado:', reason);
-            limparClienteDesconectado(clienteAtual).catch((err) => {
-                console.log('Falha na limpeza apos desconexao:', err.message);
-            });
-        });
-
-        client.on('message', async (message) => {
-            if (client !== clienteDestaInicializacao || limpandoCliente) return;
-            if (ehEventoInternoWhatsapp(message)) {
-                registrarEventoInternoIgnorado(message);
-                return;
+            if (update.isNewLogin) {
+                qrAtual = '';
+                statusWhatsApp = 'autenticado';
             }
-
-            if (!ehConversaCliente(message)) {
-                registrarConversaNaoIndividualIgnorada(message);
-                return;
+            if (update.connection === 'open') {
+                clearTimeout(prazoInicializacao);
+                clientesProntos.add(candidato);
+                conectado = true;
+                inicializando = false;
+                preservarPerfil = false;
+                statusWhatsApp = 'conectado';
+                qrAtual = '';
+                tentativasReconexao = 0;
+                registrarCicloWhatsApp('conectado');
             }
-
-            registrarMensagemRecebidaCliente(message);
-            console.log('Mensagem recebida de:', message.from);
-            processarMensagemEmFila(message);
+            if (update.connection === 'close') {
+                const codigo = update.lastDisconnect?.error?.output?.statusCode;
+                const logout = codigo === biblioteca.DisconnectReason.loggedOut;
+                logoutDetectado = logout;
+                registrarCicloWhatsApp('desconectado', { motivo: String(codigo || ''), logout });
+                void limparClienteDesconectado(candidato, logout ? 'falha_autenticacao' : 'desconectado');
+            }
         });
-
-        client.on('message_create', async (message) => {
-            if (client !== clienteDestaInicializacao || limpandoCliente) return;
-            if (ehEventoInternoWhatsapp(message)) {
-                registrarEventoInternoIgnorado(message);
-                return;
+        sock.ev.on('messages.upsert', ({ messages, type }) => {
+            if (type !== 'notify' || client !== candidato) return;
+            for (const original of messages) {
+                if (!original.message || !original.key?.remoteJid) continue;
+                void candidato.adaptarMensagem(original).then(message => {
+                    if (client !== candidato || limpandoCliente) return;
+                    // Um LID sem mapeamento real não identifica um telefone de cliente.
+                    if (String(obterTelefoneMensagem(message)).endsWith('@lid')) return;
+                    if (ehEventoInternoWhatsapp(message)) return registrarEventoInternoIgnorado(message);
+                    if (!ehConversaCliente(message)) return registrarConversaNaoIndividualIgnorada(message);
+                    registrarMensagemRecebidaCliente(message);
+                    return processarMensagemEmFila(message);
+                }).catch(err => console.warn('Falha no processamento WhatsApp:', err.message));
             }
-
-            if (!ehConversaCliente(message)) {
-                registrarConversaNaoIndividualIgnorada(message);
-                return;
-            }
-
-            registrarMensagemRecebidaCliente(message);
-            console.log(`Mensagem recebida via reserva${message.fromMe ? ' (fromMe)' : ''}.`);
-            processarMensagemEmFila(message);
         });
-
-        // A biblioteca também chama inject em navegações após initialize.
-        const injetar = client.inject.bind(client);
-        client.inject = async () => {
-            try {
-                await injetar();
-            } catch (erro) {
-                if (client !== clienteDestaInicializacao || limpandoCliente) return;
-                if (erro?.name === 'AbortError') return;
-                await falhaInjecao();
-            }
-        };
-        function falhaInjecao() {
-            if (client !== clienteDestaInicializacao || limpandoCliente) return;
-            falhasInjecao++;
-            console.warn('Falha na injeção ou na saúde da página do WhatsApp.');
-            return limparClienteDesconectado(clienteDestaInicializacao,
-                falhasInjecao >= 2 ? 'pareamento_necessario' : 'erro');
-        }
-        let liberar;
-        const interrompida = new Promise(resolve => { liberar = resolve; });
-        const parar = supervisionar(client, AUTH_TIMEOUT_MS + 10000, falhaInjecao);
-        client.pararSupervisao = (concluido = true) => { parar(); if (concluido) liberar(); };
-        await Promise.race([client.initialize(), interrompida]);
     } catch (err) {
-        if (client !== candidato || limpandoCliente) return;
-        const injecao = /auth timeout|Client\.inject|Waiting failed:.*ms exceeded/i.test(String(err?.stack || err));
-        if (injecao) falhasInjecao++;
-        console.warn('Não foi possível inicializar o WhatsApp.', err?.name || 'Erro');
-        await limparClienteDesconectado(candidato, falhasInjecao >= 2 ? 'pareamento_necessario' : 'erro');
+        if (geracao !== geracaoConexao) return;
+        inicializando = false;
+        conectado = false;
+        statusWhatsApp = 'erro';
+        console.warn('Não foi possível inicializar o WhatsApp:', err.message);
+        if (candidato && client === candidato) await limparClienteDesconectado(candidato, 'erro');
+        else agendarReconexao();
     }
 }
 
 async function encerrarWhatsApp() {
     registrarCicloWhatsApp('encerramento_solicitado');
-    if (tentativaReconexao) {
-        clearTimeout(tentativaReconexao);
-        tentativaReconexao = null;
-    }
-
+    ++geracaoConexao;
+    clearTimeout(prazoInicializacao);
+    clearTimeout(tentativaReconexao);
+    tentativaReconexao = null;
+    const anterior = client;
+    client = null;
     conectado = false;
     inicializando = false;
     statusWhatsApp = 'encerrando';
-
-    if (!client) return;
-
-    try {
-        const anterior = client;
-        client = null;
-        anterior.pararSupervisao?.();
-        await comPrazo(anterior.destroy(), 5000);
-        console.log('Cliente WhatsApp encerrado com seguranca');
-    } catch (err) {
-        console.log('Erro ao encerrar cliente WhatsApp:', err.message);
-    } finally {
-        client = null;
-    }
+    qrAtual = '';
+    if (anterior) await anterior.destroy();
+    await gravacaoCredenciais;
 }
 
 async function reiniciarWhatsApp({ motivo = 'reinicio manual' } = {}) {
-    statusWhatsApp = 'reconectando';
-    qrAtual = '';
-
     await encerrarWhatsApp();
-    try { await limparPerfil(SESSION_DATA_PATH); }
-    catch (err) { statusWhatsApp = 'chrome_em_uso'; throw err; }
-
-    conectado = false;
-    inicializando = false;
-
-    console.log(`WhatsApp reiniciado: ${motivo}`);
-
+    if (!logoutDetectado) tentativasReconexao = 0;
     await iniciarWhatsApp();
-
-    return {
-        status: statusWhatsApp,
-        motivo
-    };
+    return { status: statusWhatsApp, motivo };
 }
 
 async function gerarNovoQrCodeWhatsApp({ motivo = 'novo QR Code manual' } = {}) {
-    if (limpandoCliente) throw new Error('Aguarde o encerramento do navegador anterior.');
-    statusWhatsApp = 'reconectando';
-    qrAtual = '';
-    ultimoQrEm = null;
-
+    if (limpandoCliente) throw new Error('Aguarde o encerramento do cliente anterior.');
     await encerrarWhatsApp();
-    try { await limparPerfil(SESSION_DATA_PATH); }
-    catch (err) { statusWhatsApp = 'chrome_em_uso'; throw err; }
+    await removerSessaoLocal();
+    logoutDetectado = false;
+    statusWhatsApp = 'reconectando';
+    ultimoQrEm = null;
     falhasInjecao = 0;
     tentativasReconexao = 0;
-    await removerSessaoLocal();
-    await removerCacheLocal();
-
-    conectado = false;
-    inicializando = false;
-    statusWhatsApp = 'aguardando_qr';
-
-    console.log(`Sessao local do WhatsApp removida. Um novo QR Code sera gerado. Motivo: ${motivo}`);
-
     await iniciarWhatsApp();
-
-    return {
-        status: statusWhatsApp,
-        authDataPath: AUTH_DATA_PATH,
-        cacheDataPath: CACHE_DATA_PATH
-    };
+    return { status: statusWhatsApp, authDataPath: AUTH_DATA_PATH, cacheDataPath: CACHE_DATA_PATH };
 }
 
 async function verificarSaudeWhatsApp() {
@@ -997,6 +807,7 @@ async function verificarSaudeWhatsApp() {
 }
 
 async function recuperarWhatsAppAutomaticamente({ limparSessao = false, manual = false, motivo = 'recuperacao automatica' } = {}) {
+    if (logoutDetectado && !manual) return { status: 'ignorado', motivo: 'Novo pareamento manual necessário.' };
     if (conectado) return { status: 'ignorado', motivo: 'WhatsApp ja conectado' };
     if (inicializando && Date.now() - inicializacaoIniciadaEm < AUTH_TIMEOUT_MS + 15000) {
         return { status: 'ignorado', motivo: 'inicializacao ainda em andamento; sessao preservada' };

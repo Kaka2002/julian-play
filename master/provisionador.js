@@ -297,6 +297,7 @@ async function medirArmazenamentoInstalacao(pastaDados) {
     const raiz = path.resolve(pastaDados);
     const pastaBackups = path.join(raiz, 'backups');
     const pastaSessao = path.join(raiz, '.wwebjs_auth');
+    const pastaSessaoBaileys = path.join(raiz, '.baileys_auth');
     const diretorios = [raiz];
     const backups = [];
     let usoDiscoBytes = 0;
@@ -327,7 +328,7 @@ async function medirArmazenamentoInstalacao(pastaDados) {
             const tamanho = Number(item.stat.size || 0);
             usoDiscoBytes += tamanho;
             if (arquivoDentroDaPasta(item.arquivo, pastaBackups)) backupsBytes += tamanho;
-            if (arquivoDentroDaPasta(item.arquivo, pastaSessao)) sessaoBytes += tamanho;
+            if (arquivoDentroDaPasta(item.arquivo, pastaSessao) || arquivoDentroDaPasta(item.arquivo, pastaSessaoBaileys)) sessaoBytes += tamanho;
             if (path.dirname(item.arquivo) === pastaBackups && /\.(db|sqlite|sqlite3)$/i.test(item.nome)) backups.push(item);
         });
     }
@@ -819,6 +820,8 @@ async function trocarWhatsappInstalacao(id, novoNumero = '') {
     await executarComando('pm2.cmd', ['stop', instalacao.processoPm2]);
     await new Promise(resolve => setTimeout(resolve, 1500));
 
+    const pastaBaileys = path.join(instalacao.pastaDados, '.baileys_auth');
+    if (fs.existsSync(pastaBaileys)) fs.renameSync(pastaBaileys, pastaBaileys + '.backup-' + Date.now());
     const pastaAuth = path.join(instalacao.pastaDados, '.wwebjs_auth');
     const sessaoAtual = path.join(pastaAuth, 'session-julianplay');
     let backupSessao = '';

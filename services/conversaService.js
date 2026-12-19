@@ -223,6 +223,10 @@ function comTimeout(promessa, ms, descricao) {
 }
 
 async function enviarEstadoDigitacao(client, destino, estado) {
+    if (typeof client?.enviarEstadoDigitacao === 'function' && destino) {
+        await comTimeout(client.enviarEstadoDigitacao(destino, estado), 5000, 'Estado de digitação');
+        return true;
+    }
     if (!client?.pupPage || !destino) return false;
 
     await comTimeout(
@@ -239,7 +243,7 @@ async function enviarEstadoDigitacao(client, destino, estado) {
 async function esperarMantendoDigitacao(client, destino, tempo) {
     let restante = Math.max(0, Number(tempo) || 0);
     while (restante > 0) {
-        const janela = Math.min(20000, restante);
+        const janela = Math.min(3000, restante);
         const inicio = Date.now();
         await esperar(janela);
         restante = Math.max(0, restante - (Date.now() - inicio));
@@ -261,7 +265,7 @@ async function esperarPromessaEnquantoDigita(promessa, client, destino) {
         let timer;
         const resultado = await Promise.race([
             resultadoPromessa,
-            new Promise(resolve => { timer = setTimeout(() => resolve({ concluida: false }), 20000); })
+            new Promise(resolve => { timer = setTimeout(() => resolve({ concluida: false }), 3000); })
         ]).finally(() => clearTimeout(timer));
         if (resultado.concluida) return resultado.valor || '';
         const atualizado = await enviarEstadoDigitacao(client, destino, 'typing');
@@ -278,7 +282,7 @@ async function simularDigitacao(message, tempo = TEMPO_RESPOSTA_MS, destinoPrefe
         : null;
 
     try {
-        const destinosIniciais = [destinoPreferencial, destinoMensagem]
+        const destinosIniciais = [destinoPreferencial, message.chatIdPresenca, destinoMensagem]
             .filter((destino, indice, lista) => destino && lista.indexOf(destino) === indice);
         let destinoUsado = '';
         let ultimoErro = null;

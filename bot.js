@@ -95,7 +95,10 @@ function agendarSupervisaoInicialWhatsApp() {
     // Cobre o caso em que o Chrome fica preso sem emitir erro nem QR durante
     // a partida do Windows. Sao somente duas tentativas seguras: a sessao,
     // banco e arquivos de autenticacao permanecem intactos.
-    for (const atrasoMs of [45000, 120000]) {
+    // No Linux da VM pequena o Chrome passa de 45s antes do QR. A primeira
+    // recuperacao aos 45s derrubava o processo no meio da abertura.
+    const atrasosMs = process.platform === 'linux' ? [180000, 300000] : [45000, 120000];
+    for (const atrasoMs of atrasosMs) {
         const tentativa = setTimeout(() => {
             const status = getStatusWhatsApp();
             const estadosQueExigemCelular = ['aguardando_qr', 'falha_autenticacao'];

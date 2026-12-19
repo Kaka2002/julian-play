@@ -1,3 +1,11 @@
+- Ferramenta manual scripts/testar-baileys-isolado.js usa porta 10099 e pasta temporária própria. Recebimento sem respostas automáticas e envio único mediante confirmação. Validação local completa aprovada após repetição do teste de desempenho. Pareamento físico pendente.
+## 1.4.50 — Migração Baileys
+
+- Pareamento, digitação e entrega confirmados pelo titular no teste isolado. Node 20.20.2 aprovou 297 testes internos e 29 de navegador. DPAPI confirmado.
+- Painéis preservados. Conferência física nos perfis comercial e gestão após publicação pendente.
+
+- Sintaxe JavaScript e PowerShell conferida. Regressões de adaptador, fuso, saúde e recuperação em teste local. Validação completa em andamento. Pareamento e envio físico pendentes.
+
 # Auditoria de melhorias — Julian Play
 
 - 1.4.48. Clone independente no disco C, baixa prioridade, Node 20.20.2. npm run test:entrega aprovou 288 internos e 29 de navegador. DPAPI renovado e confirmado contra 283 fontes. Consulta com 3.000 registros fictícios em 2,3 ms e GET autenticado com HTML em 76,5 ms no cenário E2E separado. Bash -n, node --check, Windows PowerShell 5.1 e git diff --check aprovados. Sem garantia de tempo em produção. Pendem homologação Ubuntu x64/ARM64, ensaio completo de restauração, testes físicos comercial e gestão, CI e deploy autorizado. Nunca execute o snapshot preliminar ou trate cópia em curso como backup validado.
