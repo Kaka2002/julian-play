@@ -15,3 +15,14 @@
 - 1.4.38: envios falhos ficam ocultos na central, incertos aguardam revisão. 1.4.37: boot inicia apenas processos PM2 ausentes.
 - 1.4.21–22: indicações isoladas por edição e validade, com reserva de celular; Aura/Sigma limitado a leitura.
 - Pendências: observar boot real, homologar leitura Aura/Sigma com token mínimo após contratação e manter edição/validade de indicações ativas. Lume permanece opt-in privado do Admin.
+
+## Renovação diária em São Paulo — 19/12/2026
+
+- Ajustados o relógio civil (00–23), a data de referência e a aritmética de vencimentos em services/renovacaoAutomatica.js.
+- node --check aprovado. Teste isolado tests/renovacao-automatica-fuso.test.js aprovado com TZ=UTC. Confirma ausência de disparo à meia-noite e às 08:59, disparo às 09:00 e uma execução por dia.
+- Ajustes operacionais informados pelo usuário na VM julian-play-server: fuso Etc/UTC alterado para America/Sao_Paulo e alertaWebhookUrl obsoleto limpo. Sem verificação remota nesta tarefa.
+- Produção permaneceu sem reinício. Aplicação do código na VM não realizada nesta tarefa.
+
+### Entrega integrada 1.4.49
+
+- Integração sobre origin/main 4a355631, preservando a migração Linux. Node 20.20.2: npm run test:entrega aprovou 289 testes internos e 29 de navegador. DPAPI gerado com validade de 48 horas.

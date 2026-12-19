@@ -1,5 +1,9 @@
 # Publicação oficial — Julian Play
 
+## Candidato 1.4.49 — blindagem integrada
+
+Integração sobre 4a355631. Node 20.20.2 aprovou 289 testes internos e 29 de navegador. Comprovante DPAPI gerado para estas fontes, válido por 48 horas.
+
 Apresente cada comando manual em uma linha isolada iniciada por `Set-Location D:\julian-play;`. Após uma parada ou reversão incompleta, confira o estado esperado dos painéis no PM2 e nas portas antes de liberar outro deploy. O atualizador usa o estado inicial para decidir quais painéis iniciar ao final.
 
 Antes de entregar comandos de commit, push ou deploy, execute `npm run test:entrega` no Node 20.20.2 até todos os testes internos e de navegador passarem sem erros. Confirme o novo comprovante DPAPI para as fontes atuais. Verifique também que os novos testes funcionam com segurança no Ubuntu da CI, incluindo proteção de plataforma para chamadas exclusivas do Windows. A aprovação local deve preceder a entrega dos comandos.

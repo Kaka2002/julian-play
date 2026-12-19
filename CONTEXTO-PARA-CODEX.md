@@ -1,5 +1,13 @@
 # Contexto operacional — Julian Play
 
+## Renovação diária em São Paulo
+
+- `services/renovacaoAutomatica.js` usa a data de America/Sao_Paulo e relógio de 00 a 23 para o disparo diário e as janelas de vencimento. A aritmética de datas civis usa UTC para evitar dependência do fuso do sistema.
+- O horário padrão permanece 09:00, configurável por RENOVACAO_HORA_ENVIO e RENOVACAO_MINUTO_ENVIO. O teste em UTC confirmou ausência de disparo à meia-noite e às 08:59, com disparo às 09:00.
+- Em 19/12/2026, conforme informado pelo usuário, o fuso da VM julian-play-server mudou de Etc/UTC para America/Sao_Paulo e o alertaWebhookUrl obsoleto foi limpo. A proteção do código independe desse ajuste.
+- Validações locais aprovadas. Produção não foi reiniciada nem alterada nesta tarefa.
+
+
 ## 1.4.48 — Lista de clientes e preparação Ubuntu
 
 - Clone separado. A rota /clientes/todos usa contagem, ordenação estável por nome e ID, limite e deslocamento no SQLite. Carrega só campos da tabela e mantém filtros e ações. Serviços de exportação conservam a lista inteira. Referências em services/clientes.js, database/sqlite.js, routes/clientesRoute.js e tests/migracao-linux.test.js.

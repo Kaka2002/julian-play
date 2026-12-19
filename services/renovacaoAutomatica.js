@@ -40,12 +40,12 @@ let executandoTestes = false;
 let ultimoEnvioAutomatico = '';
 
 function hojeISO() {
-    return new Date().toISOString().slice(0, 10);
+    return obterAgoraSaoPaulo().data;
 }
 
 function adicionarDiasISO(dias) {
-    const data = new Date();
-    data.setDate(data.getDate() + dias);
+    const data = new Date(`${hojeISO()}T00:00:00Z`);
+    data.setUTCDate(data.getUTCDate() + dias);
     return data.toISOString().slice(0, 10);
 }
 
@@ -59,8 +59,8 @@ function formatarData(dataISO) {
 }
 
 function calcularDiasRestantes(vencimento) {
-    const hoje = new Date(`${hojeISO()}T00:00:00`);
-    const dataVencimento = new Date(`${vencimento}T00:00:00`);
+    const hoje = new Date(`${hojeISO()}T00:00:00Z`);
+    const dataVencimento = new Date(`${vencimento}T00:00:00Z`);
 
     return Math.ceil((dataVencimento - hoje) / UM_DIA_MS);
 }
@@ -176,7 +176,7 @@ function obterAgoraSaoPaulo() {
         day: '2-digit',
         hour: '2-digit',
         minute: '2-digit',
-        hour12: false
+        hourCycle: 'h23'
     }).formatToParts(new Date());
 
     const mapa = Object.fromEntries(partes.map(parte => [parte.type, parte.value]));
@@ -197,7 +197,7 @@ function formatarDataHoraSaoPaulo(data = new Date()) {
         hour: '2-digit',
         minute: '2-digit',
         second: '2-digit',
-        hour12: false
+        hourCycle: 'h23'
     }).formatToParts(data);
 
     const mapa = Object.fromEntries(partes.map(parte => [parte.type, parte.value]));
