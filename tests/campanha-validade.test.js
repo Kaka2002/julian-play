@@ -27,6 +27,22 @@ test('nova edicao nao reaproveita indicacoes ou pagamentos antigos e preserva bo
  await pagar(4,'novo');await svc.processarCreditosIndicacoes();assert.equal((await get('SELECT bonusMeses FROM clientes WHERE id=1')).bonusMeses,2);
  assert.deepEqual((await all('SELECT campanhaEdicaoId FROM indicacao_creditos ORDER BY id')).map(x=>x.campanhaEdicaoId),[c.id,nova.id]);
 `));
+test('quinto indicado de edição encerrada não gera crédito nem migra para a próxima',()=>isolado(`
+ const c=await ativar();
+ for(let id=2;id<=5;id++){
+   await pagar(id,'inicial');await svc.registrarIndicacao({indicadorClienteId:1,indicadoClienteId:id});
+   await pagar(id,'renovacao');await svc.processarCreditosIndicacoes();
+ }
+ await run("INSERT INTO clientes(id,nome,telefone,status,plano,valorPlano) VALUES(6,'Fictício 6','5511990000006','ativo','Mensal','35,00')");
+ await pagar(6,'inicial');await svc.registrarIndicacao({indicadorClienteId:1,indicadoClienteId:6});
+ await run("UPDATE indicacao_campanhas SET validadeEm='2000-01-01T00:00:00.000Z' WHERE id=?",[c.id]);
+ await svc.obterCampanhaAtiva();await pagar(6,'renovacao-tardia');await ativar();
+ await svc.processarCreditosIndicacoes();
+ assert.equal((await get('SELECT bonusMeses FROM clientes WHERE id=1')).bonusMeses,4);
+ assert.equal((await get('SELECT status FROM programa_indicacoes WHERE indicadoClienteId=6')).status,'expirada');
+ assert.equal((await all('SELECT * FROM indicacao_creditos')).length,4);
+`));
+
 test('registro congela campanha regra e edicao e salvar invalido nao desativa campanha vigente',()=>isolado(`
  const c=await ativar('campanha_indique_ganhe_tres_meses');const execucao=await require('./services/campanhasService').criarCampanha({nome:'nome incorreto',modeloChave:'campanha_amizade_presente'});
  assert.match(execucao.nome,/3 meses/);assert.equal(execucao.modeloChave,c.chave);assert.equal(execucao.campanhaEdicaoId,c.id);

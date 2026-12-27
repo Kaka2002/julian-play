@@ -78,8 +78,10 @@ async function registrarIndicacao(dados = {}) {
     if (anterior) {
         const resultado = await executar(`UPDATE programa_indicacoes SET status = ?, campanhaChave = ?, beneficioMeses = ?,
             motivoCancelamento = '', campanhaEdicaoId=?,pagamentoAteId=?,assinaturaInicialRegistrada=?,atualizadoEm = CURRENT_TIMESTAMP WHERE id = ? AND status = 'cancelada'
-            AND NOT EXISTS (SELECT 1 FROM programa_indicacoes WHERE indicadoClienteId = ? AND status <> 'cancelada')`,
-        [participacao, campanha.chave, campanha.meses,campanha.id,base.ate,base.quantidade?1:0, anterior.id, indicadoId]);
+            AND NOT EXISTS (SELECT 1 FROM programa_indicacoes WHERE indicadoClienteId = ? AND status <> 'cancelada')
+            AND EXISTS (SELECT 1 FROM indicacao_campanhas e JOIN modelos_mensagem m ON m.campanhaEdicaoId=e.id
+                WHERE e.id=? AND e.status='ativa' AND m.ativo=1 AND e.validadeEm>?)`,
+        [participacao, campanha.chave, campanha.meses,campanha.id,base.ate,base.quantidade?1:0, anterior.id, indicadoId,campanha.id,new Date().toISOString()]);
         if (!resultado.changes) throw new Error('Este indicado já participa de uma indicação.');
         id = anterior.id;
     } else {

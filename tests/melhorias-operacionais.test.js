@@ -569,7 +569,7 @@ test('Bônus Mensal consome um crédito uma única vez e registra no Financeiro'
         const criado=await c.salvarCliente(base);
         const primeiro=await c.salvarCliente({...criado,tipoPlanoId:String(bonus.id),dataInicio:'2026-09-02T00:00',dataVencimento:'2026-10-02T23:59'});
         if(primeiro.valorPlano !== '35,00') throw new Error('valor contratado alterado pelo bônus');
-        const repetido=await c.salvarCliente({...primeiro,tipoPlanoId:String(bonus.id),dataInicio:'2026-09-02T00:00',dataVencimento:'2026-10-02T23:59'});
+        const repetido=await c.salvarCliente({...primeiro,tipoPlanoId:String(bonus.id)});
         const segundo=await c.salvarCliente({...repetido,tipoPlanoId:String(bonus.id),dataInicio:'2026-10-03T00:00',dataVencimento:'2026-11-03T23:59'});
         let semSaldo=false;
         try { await c.salvarCliente({...segundo,tipoPlanoId:String(bonus.id),dataInicio:'2026-11-04T00:00',dataVencimento:'2026-12-04T23:59'}); } catch (erro) { semSaldo=/não possui bônus disponível/i.test(erro.message); }
@@ -586,8 +586,8 @@ test('Bônus Mensal consome um crédito uma única vez e registra no Financeiro'
         assert.equal(retorno.segundoSaldo, 0);
         assert.equal(retorno.semSaldo, true);
         assert.deepEqual(retorno.pagamentos, [
-            { plano: 'Bônus Mensal', valorTotal: '0,00', formaPagamento: 'Bônus mensal' },
-            { plano: 'Bônus Mensal', valorTotal: '0,00', formaPagamento: 'Bônus mensal' }
+            { plano: 'Bônus Mensal (30 dias)', valorTotal: '0,00', formaPagamento: 'Benefício / Bônus (sem cobrança)' },
+            { plano: 'Bônus Mensal (30 dias)', valorTotal: '0,00', formaPagamento: 'Benefício / Bônus (sem cobrança)' }
         ]);
         assert.equal(retorno.temNota, true);
     } finally {

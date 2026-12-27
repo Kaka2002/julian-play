@@ -860,29 +860,21 @@ async function prepararUsoPlanoBonusMensal(cliente, existente) {
         throw new Error('O plano Bônus Mensal só pode ser usado por um cliente que já possua bônus disponível.');
     }
 
+    const { periodoBonus, nomePlanoBonus } = require('./renovacaoBonusService');
     let vencimentoNovo = limparTexto(cliente.dataVencimento || cliente.vencimento);
-    if (!vencimentoNovo && !cliente.bonusDiasManual) {
-        throw new Error('Informe o vencimento do ciclo antes de usar o Bônus Mensal.');
+    const meses = mesesPlanoBonus(tipoPlano);
+    const dias = meses * 30;
+    const mesmoPeriodo = Number(existente.tipoPlanoId) === tipoPlanoId
+        && String(existente.dataVencimento || '') === String(cliente.dataVencimento || '');
+    if (!mesmoPeriodo) {
+        const inicioInformado = cliente.dataInicio !== existente.dataInicio ? cliente.dataInicio : '';
+        const periodo = periodoBonus(existente, dias, undefined, inicioInformado);
+        cliente.dataInicio = periodo.inicio;
+        cliente.dataVencimento = periodo.dataVencimento;
+        cliente.vencimento = periodo.vencimento;
+        vencimentoNovo = periodo.dataVencimento;
     }
-
-    const dias = cliente.bonusDiasManual ? Number(cliente.diasContrato) : mesesPlanoBonus(tipoPlano) * 30;
-    if (!Number.isSafeInteger(dias) || dias <= 0) throw new Error('Informe uma quantidade inteira e positiva de dias para o bônus.');
-    const meses = Math.ceil(dias / 30);
-    if (cliente.bonusDiasManual) {
-        const mesmoPeriodo = Number(cliente.diasContrato) === Number(existente.diasContrato)
-            && String(cliente.dataInicio || '').slice(0, 16) === String(existente.dataInicio || '').slice(0, 16)
-            && String(cliente.dataVencimento || '').slice(0, 16) === String(existente.dataVencimento || '').slice(0, 16)
-            && /b[oô]nus/i.test(String(existente.plano || ''));
-        if (!mesmoPeriodo) {
-            const inicio = new Date(cliente.dataInicio);
-            if (Number.isNaN(inicio.getTime())) throw new Error('Informe a data de início do bônus.');
-            const fim = adicionarDiasData(inicio, dias);
-            cliente.dataVencimento = fim.dataVencimento;
-            cliente.vencimento = fim.vencimento;
-            vencimentoNovo = fim.dataVencimento;
-        }
-    }
-    cliente.plano = cliente.bonusDiasManual ? 'Bônus' : tipoPlano.nome;
+    cliente.plano = nomePlanoBonus(meses);
     cliente.diasContrato = dias;
     cliente.valorPlano = existente.valorPlano;
     cliente.assinaturaApp = existente.assinaturaApp;
@@ -891,11 +883,11 @@ async function prepararUsoPlanoBonusMensal(cliente, existente) {
     const pagamentoExistente = await buscarUm(
         `SELECT id, diasContrato FROM cliente_pagamentos
          WHERE clienteId = ?
-           AND formaPagamento = ?
+           AND formaPagamento IN (?, ?)
            AND vencimentoNovo = ?
            AND (excluidoEm IS NULL OR excluidoEm = '')
          LIMIT 1`,
-        [existente.id, 'Bônus mensal', vencimentoNovo]
+        [existente.id, 'Bônus mensal', require('./avisoBonusService').FORMA_BENEFICIO, vencimentoNovo]
     );
 
     if (pagamentoExistente) {
@@ -931,11 +923,11 @@ function dadosPagamentoBonusMensal(cliente, usoBonus) {
         '0,00',
         '0,00',
         '0,00',
-        'Bônus mensal',
+        require('./avisoBonusService').FORMA_BENEFICIO,
         agoraLocalInput(),
         '',
         usoBonus.vencimentoNovo,
-        `Bônus mensal utilizado (${usoBonus.meses} mês(es)). Saldo de bônus: ${usoBonus.saldoAnterior} → ${usoBonus.saldoRestante}.`,
+        usoBonus.justificativa || `Sem custo — Aplicação de ${usoBonus.meses} mês(es) de bônus.`,
         0
     ];
 }
@@ -949,10 +941,12 @@ async function atualizarClienteComUsoBonusMensal(sqlAtualizacao, paramsAtualizac
             vencimentoNovo, observacoes, mensagemEnviada
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`;
 
-    return require('./bonusService').comTransacaoBonus(async ({ run, get }) => {
+    return require('./bonusService').comTransacaoBonus(async ({ run, get, all }) => {
         const resultado = await run(sqlAtualizacao, paramsAtualizacao);
         if (!resultado.changes) throw new Error('O saldo foi alterado. Atualize a ficha antes de usar o bônus.');
         const operacao = await get('SELECT MAX(id) AS id FROM bonus_operacoes WHERE clienteId = ?', [cliente.id]);
+        const justificativa = await require('./renovacaoBonusService').justificativaBonus(get, all, operacao.id, usoBonus.meses);
+        usoBonus.justificativa = justificativa;
         const pagamento = await run(sqlPagamento, dadosPagamentoBonusMensal(cliente, usoBonus));
         await run("UPDATE bonus_operacoes SET tipo = 'uso', pagamentoId = ? WHERE id = ? AND clienteId = ?", [pagamento.id, operacao.id, cliente.id]);
         return { changes: 1, pagamento };
@@ -1004,8 +998,9 @@ async function salvarCliente(dados, contextoAuditoria = {}) {
         const avisoEstavaProgramado = existente.statusAvisoBonus === 'programado'
             || Number(existente.avisoBonusIndicacaoAtivo || 0) === 1;
         if (usoBonus.deveRegistrar || (periodoAtualizado && avisoEstavaProgramado)) {
-            cliente.statusAvisoBonus = 'aplicado';
-            cliente.avisoBonusIndicacaoAtivo = 0;
+            const aindaTemBonus = Number(cliente.bonusMeses) > 0;
+            cliente.statusAvisoBonus = aindaTemBonus ? 'programado' : 'aplicado';
+            cliente.avisoBonusIndicacaoAtivo = aindaTemBonus ? 1 : 0;
         }
 
         const sqlAtualizacao = `UPDATE clientes SET
@@ -1105,6 +1100,7 @@ async function salvarCliente(dados, contextoAuditoria = {}) {
         const clienteAtualizado = await buscarClientePorId(idCliente);
         await registrarNotaUsoPlanoBonusMensal(clienteAtualizado, usoBonus, resultado.pagamento);
         await registrarAlteracoesCliente(idCliente, revelarCredenciais(existente), clienteAtualizado, contextoAuditoria);
+        if (resultado.pagamento?.id) clienteAtualizado.bonusPagamentoId = resultado.pagamento.id;
         return clienteAtualizado;
     }
 
@@ -1402,40 +1398,42 @@ function listarPagamentosFinanceiro(filtros = {}) {
 
 async function renovarPorBeneficio(dados = {}) {
     const id = Number(dados.clienteId || dados.id);
-    const dias = Number(dados.diasContrato);
-    if (!Number.isSafeInteger(id) || id <= 0 || !Number.isSafeInteger(dias) || dias <= 0) {
-        throw new Error('Informe o cliente e uma quantidade inteira positiva de dias.');
+    const escolhido = dados.tipoPlanoId ? await buscarTipoPlanoPorId(dados.tipoPlanoId) : null;
+    if (dados.tipoPlanoId && !escolhido) throw new Error('Selecione um plano de bônus válido.');
+    const meses = escolhido ? mesesPlanoBonus(escolhido) : Number(dados.diasContrato) / 30;
+    const nome = require('./renovacaoBonusService').nomePlanoBonus(meses);
+    const dias = meses * 30;
+    if (!Number.isSafeInteger(id) || id <= 0 || (dados.tipoPlanoId && !meses)) {
+        throw new Error('Informe o cliente e selecione um plano de bônus válido.');
     }
-    const meses = Math.ceil(dias / 30);
-    const resultado = await require('./bonusService').comTransacaoBonus(async ({ run, get }) => {
+    const resultado = await require('./bonusService').comTransacaoBonus(async ({ run, get, all }) => {
         const cliente = await get('SELECT * FROM clientes WHERE id = ?', [id]);
-        if (!cliente || !require('./avisoBonusService').temAvisoBonusProgramado(cliente)) {
-            throw new Error('Este cliente não possui aviso de bônus programado com saldo disponível.');
+        if (!cliente || Number(cliente.bonusMeses) <= 0) {
+            throw new Error('Este cliente não possui saldo de bônus disponível.');
         }
         if (Number(cliente.bonusMeses) < meses) throw new Error('Saldo de bônus insuficiente.');
-        const plano = await get('SELECT * FROM tipos_planos WHERE nome = ? AND ativo = 1 LIMIT 1', ['Bônus Mensal']);
+        const plano = await get('SELECT * FROM tipos_planos WHERE nome = ? AND ativo = 1 LIMIT 1', [meses === 1 ? 'Bônus Mensal' : 'Bônus Trimestral']);
         if (!plano) throw new Error('O plano de benefício está indisponível.');
-        const base = dataBaseRenovacao(cliente);
-        const inicio = dataParaCampos(base).dataVencimento;
-        const novo = adicionarDiasData(base, dias);
+        const { inicio, ...novo } = require('./renovacaoBonusService').periodoBonus(cliente, dias);
         const anterior = cliente.dataVencimento || cliente.vencimento || '';
         const dataPagamento = limparTexto(dados.dataPagamento) || agoraLocalInput();
         await run(`UPDATE clientes SET plano = ?, tipoPlanoId = ?, diasContrato = ?, dataInicio = ?,
             vencimento = ?, dataVencimento = ?, status = 'ativo', bonusMeses = bonusMeses - ?,
-            statusAvisoBonus = 'aplicado', avisoBonusIndicacaoAtivo = 0, atualizadoEm = CURRENT_TIMESTAMP
-            WHERE id = ?`, ['Bônus', plano.id, dias, inicio, novo.vencimento, novo.dataVencimento, meses, id]);
+            statusAvisoBonus = ?, avisoBonusIndicacaoAtivo = ?, atualizadoEm = CURRENT_TIMESTAMP
+            WHERE id = ?`, [nome, plano.id, dias, inicio, novo.vencimento, novo.dataVencimento, meses,
+                cliente.bonusMeses > meses ? 'programado' : 'aplicado', cliente.bonusMeses > meses ? 1 : 0, id]);
         const operacao = await get('SELECT MAX(id) AS id FROM bonus_operacoes WHERE clienteId = ?', [id]);
+        const justificativa = await require('./renovacaoBonusService').justificativaBonus(get, all, operacao.id, meses);
         const pagamento = await run(`INSERT INTO cliente_pagamentos
             (clienteId, tipoPlanoId, plano, diasContrato, valorPlano, assinaturaApp, valorTotal,
              formaPagamento, dataPagamento, vencimentoAnterior, vencimentoNovo, observacoes)
-            VALUES (?, ?, ?, ?, '0,00', '0,00', '0,00', 'Bônus mensal', ?, ?, ?, ?)`,
-            [id, plano.id, 'Bônus', dias, dataPagamento, anterior, novo.dataVencimento,
-                `Benefício aplicado: ${meses} mês(es), sem cobrança.`]);
+            VALUES (?, ?, ?, ?, '0,00', '0,00', '0,00', ?, ?, ?, ?, ?)`,
+            [id, plano.id, nome, dias, require('./avisoBonusService').FORMA_BENEFICIO, dataPagamento, anterior, novo.dataVencimento, justificativa]);
         await run("UPDATE bonus_operacoes SET tipo = 'uso', pagamentoId = ? WHERE id = ? AND clienteId = ?",
             [pagamento.id, operacao.id, id]);
         await run('INSERT INTO cliente_notas (clienteId, texto) VALUES (?, ?)',
             [id, `Bônus aplicado: ${dias} dia(s), ${meses} mês(es) de saldo, sem cobrança.`]);
-        return { pagamentoId: pagamento.id, plano: 'Bônus', diasContrato: dias, valorPlano: '0,00',
+        return { pagamentoId: pagamento.id, plano: nome, diasContrato: dias, valorPlano: '0,00',
             assinaturaApp: '0,00', valorTotal: '0,00', formaPagamento: require('./avisoBonusService').FORMA_BENEFICIO,
             dataPagamento, vencimentoAnterior: anterior, vencimentoNovo: novo.dataVencimento };
     });
@@ -1444,6 +1442,9 @@ async function renovarPorBeneficio(dados = {}) {
 
 async function renovarCliente(dados = {}) {
     if (dados.formaPagamento === require('./avisoBonusService').FORMA_BENEFICIO) return renovarPorBeneficio(dados);
+    if (dados.tipoPlanoId && ehPlanoBonusMensal(await buscarTipoPlanoPorId(dados.tipoPlanoId) || {})) {
+        throw new Error('Selecione Benefício / Bônus para renovar sem cobrança.');
+    }
     const clienteId = Number.parseInt(dados.clienteId || dados.id, 10);
     if (!clienteId) {
         throw new Error('Cliente invalido para renovacao.');

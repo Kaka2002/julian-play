@@ -189,23 +189,20 @@ test('ficha vincula ID sem repetir e aviso usa campanha antiga após troca da at
  const planos=await require('./services/tiposPlanos').listarTiposPlanos();const bonus=planos.find(p=>p.nome==='Bônus Mensal');
  const salvo=await clientes.salvarCliente({...cliente,tipoPlanoId:bonus.id,dataInicio:'2026-10-01T23:59',dataVencimento:'2026-11-01T23:59',bonusMesesOriginal:1});
  assert.equal(salvo.statusAvisoBonus,'aplicado');assert.equal(salvo.bonusMeses,0);assert.equal(salvo.valorPlano,'35,00');
- const lancamento=await get("SELECT valorTotal FROM cliente_pagamentos WHERE clienteId=1 AND formaPagamento='Bônus mensal'");assert.equal(lancamento.valorTotal,'0,00');
+ const lancamento=await get("SELECT valorTotal FROM cliente_pagamentos WHERE clienteId=1 AND formaPagamento='Benefício / Bônus (sem cobrança)'");assert.equal(lancamento.valorTotal,'0,00');
  const normal=await modelos.montarMensagemAvisoProgramado({...salvo,valorPlano:'35,00'},5);assert.doesNotMatch(normal,/mês de bônus|Bônus Mensal/);
  await cadastro.avisarBonusProgramado(salvo,transporte);assert.equal(envios,1);
 `));
-test('bônus por dias exatos desconta teto de dias por 30 e não repete o consumo', () => isolated(`
- const clientes=require('./services/clientes');const planos=await require('./services/tiposPlanos').listarTiposPlanos();const bonus=planos.find(p=>p.nome==='Bônus Mensal');
- await run('UPDATE clientes SET bonusMeses=3, plano=?, diasContrato=30 WHERE id=1',['Mensal']);
+test('planos de bônus usam períodos fixos mesmo com dias enviados pelo formulário', () => isolated(`
+ const clientes=require('./services/clientes');const planos=await require('./services/tiposPlanos').listarTiposPlanos();
+ const mensal=planos.find(p=>p.nome==='Bônus Mensal');const trimestral=planos.find(p=>p.nome==='Bônus Trimestral');
+ await run("UPDATE clientes SET bonusMeses=3, plano='Mensal', diasContrato=30, dataVencimento='2099-01-01T12:00' WHERE id=1");
  const antes=await clientes.buscarClientePorId(1);
- const dados={...antes,tipoPlanoId:bonus.id,bonusDiasManual:'1',diasContrato:45,dataInicio:'2026-01-31T12:00',dataVencimento:'2026-05-01T12:00',bonusMesesOriginal:3,statusAvisoBonus:'programado'};
- const salvo=await clientes.salvarCliente(dados);
- assert.equal(salvo.diasContrato,45);assert.equal(salvo.dataVencimento,'2026-03-17T12:00');assert.equal(salvo.bonusMeses,1);assert.equal(salvo.statusAvisoBonus,'aplicado');assert.equal(salvo.valorPlano,'35,00');
- const lancamentoDias=await get("SELECT diasContrato,valorTotal FROM cliente_pagamentos WHERE clienteId=1 AND formaPagamento='Bônus mensal'");assert.deepEqual(lancamentoDias,{diasContrato:45,valorTotal:'0,00'});
- const repetido=await clientes.salvarCliente({...salvo,bonusDiasManual:'1',bonusMesesOriginal:1});assert.equal(repetido.bonusMeses,1);
- assert.equal((await get('SELECT COUNT(*) n FROM cliente_pagamentos WHERE clienteId=1')).n,1);
- await assert.rejects(clientes.salvarCliente({...salvo,bonusDiasManual:'1',diasContrato:31,dataInicio:'2026-05-01T12:00',dataVencimento:'2026-06-01T12:00'}),/suficiente/);
- assert.equal((await clientes.buscarClientePorId(1)).bonusMeses,1);
- for(const dias of [0,-1,1.5])await assert.rejects(clientes.salvarCliente({...salvo,bonusDiasManual:'1',diasContrato:dias}),/inteira e positiva/);
- const final=await clientes.salvarCliente({...salvo,bonusDiasManual:'1',diasContrato:30,dataInicio:'2026-05-01T12:00',dataVencimento:'2026-06-01T12:00',bonusMesesOriginal:1});
- assert.equal(final.dataVencimento,'2026-05-31T12:00');assert.equal(final.bonusMeses,0);
-`));
+ const salvo=await clientes.salvarCliente({...antes,tipoPlanoId:mensal.id,bonusDiasManual:'1',diasContrato:45,statusAvisoBonus:'programado'});
+ assert.equal(salvo.diasContrato,30);assert.equal(salvo.dataVencimento,'2099-01-31T12:00');
+ assert.equal(salvo.bonusMeses,2);assert.equal(salvo.statusAvisoBonus,'programado');
+ const repetido=await clientes.salvarCliente({...salvo});assert.equal(repetido.bonusMeses,2);
+ await assert.rejects(clientes.salvarCliente({...salvo,tipoPlanoId:trimestral.id}),/suficiente/);
+ const lancamento=await get("SELECT diasContrato,valorTotal FROM cliente_pagamentos WHERE clienteId=1 AND formaPagamento='Benefício / Bônus (sem cobrança)'");
+ assert.deepEqual(lancamento,{diasContrato:30,valorTotal:'0,00'});
+ `));

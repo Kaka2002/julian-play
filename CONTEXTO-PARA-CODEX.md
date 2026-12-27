@@ -1,5 +1,8 @@
 ## 1.4.51 — Renovação por benefício
 
+- Validação Ubuntu em 27/12/2026 concluída. Bloqueio auditado com ID 615 e deduplicação confirmada. O registro fictício e sua auditoria temporária foram removidos após a leitura.
+- Envio único de gestão via Baileys confirmado na fila SQLite, registro 579, status `enviado`, ID `3EB04BA48CCB323C647BF5`. PM2 permaneceu ativo sem reinício.
+
 - Mercado Pago mantém relay opcional por `MERCADO_PAGO_RELAY_URL` e arquivo privado `MERCADO_PAGO_RELAY_SECRET_FILE`. A espera após 429 e a deduplicação de relatórios foram incorporadas da VM.
 - Clientes com aviso de bônus programado e saldo positivo continuam no dashboard com indicação dos meses disponíveis. O contador de avisos exclui esses clientes.
 - Avisos individuais, em lote e automáticos de 5, 2, 1 dia, vencimento, 1 hora e cobrança de vencidos são ignorados com auditoria.
@@ -21,6 +24,14 @@
 - Pareamento, digitação e entrega física de teste confirmados pelo titular às 11:08 e 11:12. Integração 1.4.50 validada com 297 testes internos e 29 de navegador. DPAPI confirmado. Sem reinício dos painéis. Ferramenta e dados temporários do teste encerrados. Snapshot rastreado seguro preservado.
 
 # Contexto operacional — Julian Play
+
+## 1.4.52 — Bônus mensal e trimestral
+
+- Validação local com Node 20.20.2 aprovou 303 testes internos e 30 de navegador. As suítes foram executadas separadamente no clone de fontes idênticas após oscilação do teste de tempo no staging. Comprovante DPAPI autenticado.
+- O editor e a renovação oferecem 30 ou 90 dias conforme o saldo. O servidor calcula dias civis, preserva o preço contratado e registra o período sem cobrança.
+- A transação consome créditos FIFO, registra a campanha na justificativa e mantém o aviso programado até zerar o saldo. A ficha exibe créditos ativos e recarrega após salvar.
+- A confirmação usa a fila WhatsApp existente e marca Enviada somente com confirmação. Envios incertos exigem conferência manual. Referências em serviços de clientes e renovação de bônus e nas rotas de clientes.
+- Regressões em `tests/bonus-historico.test.js`, `tests/aviso-bonus.test.js` e `tests/indicacoes-automaticas.test.js`.
 
 ## Renovação diária em São Paulo
 

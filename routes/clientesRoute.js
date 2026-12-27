@@ -4920,7 +4920,7 @@ async function enviarMensagemWhatsAppComFallback(client, telefone, mensagem, des
         } catch (err) {
             ultimoErro = err;
             console.warn(`[clientes] ${descricao} falhou para ${destino}: ${err.message}`);
-            if(opcoes.campanhaEdicaoId)throw err;
+            if (opcoes.campanhaEdicaoId || clienteIdRenovacao) throw err;
         }
     }
 
@@ -5756,6 +5756,10 @@ function montarMensagemRenovacaoConfirmada(cliente = {}, resultado = {}, enviarP
         ? `\n*Assinatura App:* R$ ${resultado.assinaturaApp}`
         : '';
 
+    if (/b[oô]nus|benef[ií]cio/i.test(resultado.formaPagamento || '')) {
+        return `*RENOVAÇÃO CONFIRMADA*\n--------------------\nOlá, *${cliente.nome || 'cliente'}*!\n\nSua renovação por bônus foi aplicada sem cobrança.\n\n*Plano:* ${resultado.plano}\n*Novo vencimento:* ${formatarDataHoraMensagem(resultado.vencimentoNovo)}${acesso}\n\nObrigado pela preferência.`;
+    }
+
     return `*RENOVAÇÃO CONFIRMADA*
 --------------------
 Olá, *${cliente.nome || 'cliente'}*!
@@ -6096,6 +6100,7 @@ function secaoRenovacaoCliente(cliente = {}, listas = {}, pagamentos = []) {
             <td>
                 <div class="cell-title">${escapar(pagamento.plano)}</div>
                 <div class="cell-muted">${escapar(pagamento.diasContrato)} dias</div>
+                ${/b[oô]nus|benef[ií]cio/i.test(pagamento.formaPagamento || '') ? `<div class="cell-muted">${escapar(pagamento.observacoes || '')}</div>` : ''}
             </td>
             <td>
                 <div class="cell-title">R$ ${escapar(pagamento.valorPlano || pagamento.valorTotal || '0,00')}</div>
@@ -6147,7 +6152,7 @@ function secaoRenovacaoCliente(cliente = {}, listas = {}, pagamentos = []) {
                 attrs: 'id="renovarTipoPlanoId" required',
                 opcoes: [
                     { valor: '', texto: 'Selecione...' },
-                    ...planos.map(plano => ({ valor: plano.id, texto: `${plano.nome} (${plano.dias} dias)` }))
+                    ...planos.filter(plano => !ehPlanoBonusMensal(plano) || mesesPlanoBonus(plano) <= Number(cliente.bonusMeses || 0)).map(plano => ({ valor: plano.id, texto: ehPlanoBonusMensal(plano) ? require('../services/renovacaoBonusService').nomePlanoBonus(mesesPlanoBonus(plano)) : `${plano.nome} (${plano.dias} dias)` }))
                 ]
             })}
             <input type="hidden" name="plano" id="renovarPlano" value="${escapar(planoInicial.nome || '')}">
@@ -6161,7 +6166,7 @@ function secaoRenovacaoCliente(cliente = {}, listas = {}, pagamentos = []) {
                 attrs: 'id="renovarFormaPagamento" required',
                 opcoes: [
                     { valor: '', texto: 'Selecione...' },
-                    ...(beneficioProgramado ? [{ valor: FORMA_BENEFICIO, texto: FORMA_BENEFICIO }] : []),
+                    ...(Number(cliente.bonusMeses || 0) > 0 ? [{ valor: FORMA_BENEFICIO, texto: FORMA_BENEFICIO }] : []),
                     { valor: 'Pix', texto: 'Pix' },
                     { valor: 'Dinheiro', texto: 'Dinheiro' },
                     { valor: 'Cartão de crédito', texto: 'Cartão de crédito' },
@@ -6205,6 +6210,7 @@ function secaoRenovacaoCliente(cliente = {}, listas = {}, pagamentos = []) {
                     id: String(plano.id),
                     nome: plano.nome,
                     dias: plano.dias,
+                    mesesBonus: mesesPlanoBonus(plano),
                     valor: plano.valor || ''
                 })))};
                 const select = document.getElementById('renovarTipoPlanoId');
@@ -6221,11 +6227,15 @@ function secaoRenovacaoCliente(cliente = {}, listas = {}, pagamentos = []) {
                     if (!plano) return;
                     planoNome.value = plano.nome || '';
                     dias.value = plano.dias || '';
-                    valor.value = plano.valor || '';
+                    valor.value = plano.mesesBonus ? '0,00' : (plano.valor || '');
+                    if (plano.mesesBonus) {
+                        forma.value = formaBeneficio;
+                        document.getElementById('renovarAssinaturaApp').value = '0,00';
+                    }
                 }
 
                 forma?.addEventListener('change', () => {
-                    if (forma.value !== formaBeneficio && select.value === planoBeneficio) {
+                    if (forma.value !== formaBeneficio && planosRenovacao.find(p => p.id === select.value)?.mesesBonus) {
                         select.value = '';
                         planoNome.value = '';
                         dias.value = '';
@@ -6239,7 +6249,7 @@ function secaoRenovacaoCliente(cliente = {}, listas = {}, pagamentos = []) {
                     }
                 });
                 select?.addEventListener('change', () => {
-                    if (forma?.value === formaBeneficio && select.value !== planoBeneficio) forma.value = '';
+                    if (forma?.value === formaBeneficio && !planosRenovacao.find(p => p.id === select.value)?.mesesBonus) forma.value = '';
                     atualizarPlanoRenovacao();
                     if (forma?.value === formaBeneficio) valor.value = '0,00';
                 });
@@ -6300,7 +6310,7 @@ function formularioPagamentoCliente(cliente = {}, pagamento = {}) {
 function secaoHistoricoBonus(cliente, historico = {}) {
     if (!cliente.id) return '';
     const { ORIGENS } = require('../services/bonusService');
-    const creditos = historico.creditos || [];
+    const creditos = (historico.creditos || []).filter(c => c.saldo > 0);
     const baixas = historico.baixas || [];
     const linhas = creditos.map(c => `<tr>
         <td data-label="Origem">${escapar(ORIGENS[c.campanhaChave] || c.campanhaChave)}<div class="helper">Crédito #${escapar(c.id)}${c.campanhaEdicaoId?` · edição #${escapar(c.campanhaEdicaoId)}`:''}${c.origem === 'saldo_anterior' ? ' · saldo anterior à atualização' : ''}</div></td>
@@ -6832,7 +6842,8 @@ function formularioCliente(cliente = {}, listas = {}, opcoesFormulario = {}) {
     const planoAtualEhBonus = planos.some(plano => String(plano.id) === String(planoAtualOriginal) && ehPlanoBonusMensal(plano));
     const bonusGenerico = planos.find(plano => ehPlanoBonusMensal(plano) && mesesPlanoBonus(plano) === 1);
     const planosDisponiveis = planos.filter(plano => !ehPlanoBonusMensal(plano)
-        || (String(plano.id) === String(planoAtualEhBonus ? planoAtualOriginal : bonusGenerico?.id) && (saldoBonusDisponivel > 0 || planoAtualEhBonus)));
+        || (cliente.id && (saldoBonusDisponivel >= mesesPlanoBonus(plano)
+            || String(plano.id) === String(planoAtualOriginal))));
     const planoBonusUmMes = planosDisponiveis.find(plano => ehPlanoBonusMensal(plano) && mesesPlanoBonus(plano) === 1);
     const vencimentoParaGuia = cliente.dataVencimento || cliente.vencimento || '';
     const dataVencimentoParaGuia = vencimentoParaGuia ?new Date(vencimentoParaGuia) : null;
@@ -6925,18 +6936,17 @@ function formularioCliente(cliente = {}, listas = {}, opcoesFormulario = {}) {
                     { valor: '', texto: 'Selecione...' },
                     ...planosDisponiveis.map(plano => ({
                         valor: plano.id,
-                        texto: ehPlanoBonusMensal(plano) ? 'Bônus' : plano.dias > 0 ?`${plano.nome} (${plano.dias} dias)` : plano.nome
+                        texto: ehPlanoBonusMensal(plano) ? require('../services/renovacaoBonusService').nomePlanoBonus(mesesPlanoBonus(plano)) : plano.dias > 0 ?`${plano.nome} (${plano.dias} dias)` : plano.nome
                     }))
                 ]
             })}
             <div class="helper full">${saldoBonusDisponivel > 0
-                ?`Este cliente possui <strong>${saldoBonusDisponivel} mês(es) de bônus</strong>. Escolha <strong>Bônus</strong> e informe os dias. Até 30 dias consomem 1 mês; de 31 a 60 consomem 2, e assim por diante. O vencimento usa os dias exatos. Financeiro sem cobrança; preço contratado preservado.`
+                ?`Este cliente possui <strong>${saldoBonusDisponivel} mês(es) de bônus</strong>. O bônus mensal consome 1 mês e o trimestral consome 3 meses, sem cobrança.`
                 : planoAtualEhBonus
                     ?'Este ciclo de Bônus já foi registrado. Para iniciar outro ciclo é necessário saldo disponível.'
                     :'O plano Bônus aparece somente quando o cliente possui bônus disponível.'}</div>
             ${campo({ nome: 'diasContrato', label: 'Dias de Contrato', valor: cliente.diasContrato, tipo: 'number', attrs: 'id="diasContrato" min="0"' })}
-            <input type="hidden" name="bonusDiasManual" value="1">
-            ${campo({ nome: 'valorPlano', label: 'Valor do Plano (R$)', valor: cliente.valorPlano, attrs: 'id="valorPlano" inputmode="decimal" class="money-field" placeholder="99,90"' })}
+            ${campo({ nome: 'valorPlano', label: 'Valor do Plano (R$)', valor: planoAtualEhBonus ? '0,00' : cliente.valorPlano, attrs: 'id="valorPlano" inputmode="decimal" class="money-field" placeholder="99,90"' })}
             ${campo({ nome: 'assinaturaApp', label: 'Assinatura App (R$)', valor: cliente.assinaturaApp, attrs: 'id="assinaturaApp" inputmode="decimal" class="money-field" placeholder="0,00"' })}
             ${campo({
                 nome: 'validadeApp',
@@ -7019,11 +7029,13 @@ function formularioCliente(cliente = {}, listas = {}, opcoesFormulario = {}) {
             nome: plano.nome,
             dias: plano.dias,
             valor: plano.valor || '',
-            mesesBonus: mesesPlanoBonus(plano)
+            mesesBonus: mesesPlanoBonus(plano),
+            inicioBonus: mesesPlanoBonus(plano) ? require('../services/renovacaoBonusService').periodoBonus(cliente, mesesPlanoBonus(plano) * 30).inicio : ''
         })))};
         const tipoPlano = document.getElementById('tipoPlanoId');
         const diasContrato = document.getElementById('diasContrato');
         const valorPlano = document.getElementById('valorPlano');
+        const valorPlanoContratado = ${JSON.stringify(cliente.valorPlano || '')};
         const planoLegado = document.getElementById('planoLegado');
         const dataInicio = document.getElementById('dataInicio');
         const dataVencimento = document.getElementById('dataVencimento');
@@ -7072,13 +7084,11 @@ function formularioCliente(cliente = {}, listas = {}, opcoesFormulario = {}) {
             if (!plano) return;
             definirCampoCalculado(diasContrato, plano.dias || '');
             if (plano.mesesBonus) {
-                const vencimentoAtual = new Date(vencimentoAntesDoBonus);
-                const agora = new Date();
-                const base = !Number.isNaN(vencimentoAtual.getTime()) && vencimentoAtual > agora ? vencimentoAtual : agora;
-                definirCampoCalculado(dataInicio, new Date(base.getTime() - base.getTimezoneOffset() * 60000).toISOString().slice(0, 16));
+                definirCampoCalculado(dataInicio, plano.inicioBonus);
                 statusCliente.value = 'ativo';
+                definirCampoCalculado(valorPlano, '0,00');
             }
-            if (!plano.mesesBonus) definirCampoCalculado(valorPlano, formatarMoedaCampo(plano.valor || valorPlano.value || ''));
+            if (!plano.mesesBonus) definirCampoCalculado(valorPlano, formatarMoedaCampo(plano.valor || valorPlanoContratado || valorPlano.value || '0,00'));
             planoLegado.value = plano.nome || '';
             if ((plano.nome || '').toLowerCase().includes('teste')) {
                 if (statusCliente.value !== 'teste') statusCliente.value = 'pendente';

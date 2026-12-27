@@ -19,6 +19,50 @@ function isolated(codigo) {
     try { assert.equal(r.stdout, 'ok'); } finally { removerAmbiente(r.ambiente); }
 }
 
+test('renovação trimestral consome FIFO, mantém aviso e registra benefício sem custo', () => isolated(`
+ const c=await criar(0);
+ await run("UPDATE clientes SET dataVencimento='2099-01-01T23:59',vencimento='2099-01-01',statusAvisoBonus='programado' WHERE id=?",[c.id]);
+ // A ordem dos IDs é inversa à ordem cronológica.
+ await run("INSERT INTO bonus_creditos (clienteId,campanhaChave,meses,saldo,criadoEm) VALUES (?, 'aniversario',3,3,'2026-10-01 12:00:00')",[c.id]);
+ const antigo=await run("INSERT INTO bonus_creditos (clienteId,campanhaChave,meses,saldo,criadoEm) VALUES (?, 'campanha_indique_ganhe_tres_meses',3,3,'2026-09-01 12:00:00')",[c.id]);
+ await run("UPDATE clientes SET bonusMeses=6 WHERE id=?",[c.id]);
+ const r=await clientes.renovarCliente({clienteId:c.id,tipoPlanoId:trimestral.id,diasContrato:1,formaPagamento:require('./services/avisoBonusService').FORMA_BENEFICIO});
+ assert.equal(r.cliente.bonusMeses,3);assert.equal(r.cliente.statusAvisoBonus,'programado');
+ assert.equal(r.vencimentoNovo,'2099-04-01T23:59');assert.equal(r.valorTotal,'0,00');
+ const h=await bonus.listarHistoricoBonus(c.id);
+ assert.equal(h.baixas[0].creditoId,antigo.lastID);assert.equal(h.baixas[0].meses,3);
+ assert.equal(h.creditos.find(x=>x.id===antigo.lastID).saldo,0);
+ assert.equal(h.creditos.filter(x=>x.saldo>0).length,1);
+ const p=await get('SELECT * FROM cliente_pagamentos WHERE id=?',[r.pagamentoId]);
+ assert.equal(p.plano,'Bônus Trimestral (90 dias)');assert.equal(p.valorTotal,'0,00');
+ assert.equal(p.formaPagamento,require('./services/avisoBonusService').FORMA_BENEFICIO);
+ assert.match(p.observacoes,/Sem custo.*3 meses.*Indique e ganhe 3 meses/);
+ let enviados=0,marcacoes=[];
+ const svc=require('./services/renovacaoBonusService');
+ await svc.enviarConfirmacaoBonus(r.cliente,p,{conectado:true,montar:(_c,p)=>'Renovação por bônus até '+p.vencimentoNovo,
+   enviar:async texto=>{enviados++;assert.match(texto,/2099-04-01T23:59/);return {mensagemId:'simulado'};},
+   marcar:async(...args)=>marcacoes.push(args)});
+ assert.equal(enviados,1);assert.deepEqual(marcacoes,[[p.id,true]]);
+ await svc.enviarConfirmacaoBonus(r.cliente,p,{conectado:true,montar:()=>'',enviar:async()=>({semConfirmacao:true}),
+   marcar:async(...args)=>marcacoes.push(args)});
+ assert.equal(marcacoes[1][1],false);
+ const planoMensal=planos.find(x=>x.nome==='Bônus Mensal');
+ const final=await clientes.renovarCliente({clienteId:c.id,tipoPlanoId:planoMensal.id,formaPagamento:require('./services/avisoBonusService').FORMA_BENEFICIO});
+ assert.equal(final.cliente.bonusMeses,2);assert.equal(final.vencimentoNovo,'2099-05-01T23:59');
+ assert.equal(final.cliente.statusAvisoBonus,'programado');
+ const ultimo=await clientes.renovarCliente({clienteId:c.id,tipoPlanoId:planoMensal.id,formaPagamento:require('./services/avisoBonusService').FORMA_BENEFICIO});
+ const fim=await clientes.renovarCliente({clienteId:c.id,tipoPlanoId:planoMensal.id,formaPagamento:require('./services/avisoBonusService').FORMA_BENEFICIO});
+ assert.equal(ultimo.cliente.bonusMeses,1);assert.equal(fim.cliente.bonusMeses,0);assert.equal(fim.cliente.statusAvisoBonus,'aplicado');
+`));
+
+test('período de bônus usa dias civis exatos e início atual quando vencido',()=>{
+ const {periodoBonus}=require('../services/renovacaoBonusService');
+ assert.equal(periodoBonus({dataVencimento:'2028-01-31T23:59'},30,'2027-12-01T10:00').dataVencimento,'2028-03-01T23:59');
+ assert.deepEqual(periodoBonus({dataVencimento:'2020-01-01T12:00'},90,'2026-01-01T10:00'),
+   {inicio:'2026-01-01T23:59',dataVencimento:'2026-04-01T23:59',vencimento:'2026-04-01'});
+ assert.equal(periodoBonus({dataVencimento:'2020-01-01T12:00'},30,'2026-01-01T10:00','2026-01-03T23:59').dataVencimento,'2026-02-02T23:59');
+});
+
 test('identificar bônus antigo preserva saldo e datas, com proteção contra repetição e outro cliente', () => isolated(`
  const c=await criar(1);
  const h=await bonus.listarHistoricoBonus(c.id);

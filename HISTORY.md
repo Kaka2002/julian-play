@@ -1,6 +1,14 @@
 # Histórico do Julian Play
 
+## 1.4.52 — Bônus mensal e trimestral
+
+- Validação local com Node 20.20.2 concluiu 303 testes internos e 30 de navegador em clone isolado.
+- Planos de 30 e 90 dias aplicam benefício sem cobrança e consomem os créditos mais antigos primeiro.
+- O aviso permanece programado enquanto houver saldo. A ficha mostra créditos ativos, justificativa financeira e confirmação da renovação pelo WhatsApp.
+
 ## 1.4.51 — Renovação por benefício
+
+- Em 27/12/2026, validação Ubuntu concluída. Auditoria temporária de bloqueio ID 615 e deduplicação confirmadas. Envio único via Baileys registrado na fila 579 como `enviado`, ID `3EB04BA48CCB323C647BF5`. Sem reinício do PM2.
 
 - Mercado Pago mantém relay opcional por `MERCADO_PAGO_RELAY_URL` e arquivo privado `MERCADO_PAGO_RELAY_SECRET_FILE`. A espera após 429 e a deduplicação de relatórios foram incorporadas da VM.
 - Clientes com aviso de bônus programado e saldo positivo continuam no dashboard com indicação dos meses disponíveis. O contador de avisos exclui esses clientes.

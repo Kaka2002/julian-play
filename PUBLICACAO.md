@@ -1,5 +1,10 @@
 # Publicação oficial — Julian Play
 
+## 1.4.52 — Bônus mensal e trimestral
+
+- Node 20.20.2 aprovou 303 testes internos e 30 de navegador em clone isolado de fontes idênticas. O comprovante DPAPI foi autenticado com os resultados das execuções separadas.
+- Validar os períodos de 30 e 90 dias, consumo FIFO, histórico sem custo e confirmação pelo WhatsApp antes da publicação.
+
 ## 1.4.51 — Renovação por benefício
 
 - Mercado Pago mantém relay opcional por `MERCADO_PAGO_RELAY_URL` e arquivo privado `MERCADO_PAGO_RELAY_SECRET_FILE`. A espera após 429 e a deduplicação de relatórios foram incorporadas da VM.

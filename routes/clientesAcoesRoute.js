@@ -93,6 +93,17 @@ function criarClientesAcoesRoute(deps = {}) {
         verificarExclusaoDefinitivaCliente
     } = deps;
 
+    async function confirmarBonusRenovado(cliente, pagamento) {
+        const client = getClient();
+        return require('../services/renovacaoBonusService').enviarConfirmacaoBonus(cliente, pagamento, {
+            conectado: Boolean(client && getStatusWhatsApp().conectado),
+            montar: montarMensagemRenovacaoConfirmada,
+            marcar: marcarPagamentoMensagem,
+            enviar: mensagem => enviarMensagemWhatsAppComFallback(client, cliente.telefone, mensagem,
+                'Confirmação da renovação por bônus', { clienteIdRenovacao: cliente.id })
+        });
+    }
+
 router.get('/clientes/novo', async (req, res) => {
     const listas = await obterListasCliente();
 
@@ -209,7 +220,10 @@ router.post('/clientes/salvar', async (req, res) => {
             motivo: req.body.motivoAlteracao || ''
         });
         if (concluirIndicacaoCadastro) await concluirIndicacaoCadastro(indicacao, clienteSalvo);
-        const avisoBonus = avisarBonusCadastro ? await avisarBonusCadastro(clienteSalvo) : null;
+        const mensagemBonus = clienteSalvo.bonusPagamentoId
+            ? await confirmarBonusRenovado(clienteSalvo, await buscarPagamentoCliente(clienteSalvo.id, clienteSalvo.bonusPagamentoId))
+            : '';
+        const avisoBonus = !mensagemBonus && avisarBonusCadastro ? await avisarBonusCadastro(clienteSalvo) : null;
         const novaNota = String(req.body.novaNotaTexto || req.body.novaNotaPadrao || '').trim();
         const adicionandoNota = req.body.acao === 'adicionarNota';
 
@@ -233,6 +247,9 @@ router.post('/clientes/salvar', async (req, res) => {
             ?'Cliente salvo. Atenção: existe histórico problemático para nome ou telefone parecido.'
             : 'Cliente salvo com sucesso');
 
+        if (mensagemBonus) {
+            return res.redirect(montarUrlClienteMensagem(clienteSalvo.id, mensagemBonus));
+        }
         if (adicionandoNota && clienteSalvo?.id) {
             return res.redirect(montarUrlClienteMensagem(clienteSalvo.id, novaNota
                 ?'Nota adicionada ao histórico e cliente salvo'
@@ -552,6 +569,11 @@ router.post('/clientes/:id/renovar', async (req, res) => {
         await registrarEventoCliente(clienteAtualizado.id, 'renovacao', `Renovação registrada: ${resultado.plano}; vencimento ${resultado.vencimentoNovo}; valor ${resultado.valorTotal}.`, {
             responsavel: req.usuarioPainel || 'sistema', origem: 'painel_cliente'
         });
+        if (req.body.formaPagamento === require('../services/avisoBonusService').FORMA_BENEFICIO) {
+            const pagamento = await buscarPagamentoCliente(clienteAtualizado.id, resultado.pagamentoId);
+            const mensagem = await confirmarBonusRenovado(clienteAtualizado, pagamento);
+            return res.redirect(montarUrlClienteMensagem(clienteAtualizado.id, mensagem));
+        }
         const deveEnviar = Boolean(req.body.enviarMensagem);
         let mensagemRetorno = 'Renovação registrada com sucesso';
 
