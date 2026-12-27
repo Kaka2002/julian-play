@@ -1,3 +1,4 @@
+const { temAvisoBonusProgramado, registrarAvisoVencimentoIgnorado } = require('../services/avisoBonusService');
 const { montarMensagemAniversario } = require('../services/modelosMensagem');
 const { telaEnvioManual } = require('../services/envioManualService');
 const express = require('express');
@@ -372,6 +373,10 @@ router.post('/clientes/:id/enviar-pix-plano', async (req, res) => {
             return res.redirect(montarUrlClienteMensagem(req.params.id, 'Cliente não encontrado.'));
         }
 
+        if (temAvisoBonusProgramado(cliente)) {
+            await registrarAvisoVencimentoIgnorado(cliente, 'pix_plano', req.usuarioPainel || 'sistema');
+            return res.redirect(montarUrlClienteMensagem(cliente.id, 'Cobrança ignorada. Utilize a renovação por benefício.'));
+        }
         const planoCobrancaId = req.body?.planoCobrancaId ?? '';
         let dadosPlano = cliente;
         let planoBase;
@@ -443,6 +448,10 @@ router.post('/clientes/:id/enviar-paypal-plano', async (req, res) => {
             return res.redirect(montarUrlClienteMensagem(req.params.id, 'Cliente não encontrado.'));
         }
 
+        if (temAvisoBonusProgramado(cliente)) {
+            await registrarAvisoVencimentoIgnorado(cliente, 'paypal_plano', req.usuarioPainel || 'sistema');
+            return res.redirect(montarUrlClienteMensagem(cliente.id, 'Cobrança ignorada. Utilize a renovação por benefício.'));
+        }
         const status = getStatusWhatsApp();
         const client = getClient();
         if (!client || !status.conectado) {
@@ -1190,6 +1199,11 @@ router.post('/clientes/:id/enviar-aviso-vencimento', async (req, res) => {
 
     if (!cliente) {
         return res.redirect(montarUrlListaClientesMensagem('Cliente nao encontrado.'));
+    }
+
+    if (temAvisoBonusProgramado(cliente)) {
+        await registrarAvisoVencimentoIgnorado(cliente, 'aviso_individual', req.usuarioPainel || 'sistema');
+        return res.redirect(montarUrlListaClientesMensagem('Aviso ignorado. Cliente receberá bônus na próxima renovação.'));
     }
 
     const vencimento = cliente.dataVencimento || cliente.vencimento || '';

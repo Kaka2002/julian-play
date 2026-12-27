@@ -1,5 +1,12 @@
 # Publicação oficial — Julian Play
 
+## 1.4.51 — Renovação por benefício
+
+- Clientes com aviso de bônus programado e saldo positivo continuam no dashboard com indicação dos meses disponíveis. O contador de avisos exclui esses clientes.
+- Avisos individuais, em lote e automáticos de 5, 2, 1 dia, vencimento, 1 hora e cobrança de vencidos são ignorados com auditoria.
+- A renovação pré-seleciona Benefício / Bônus para esses clientes. A transação atualiza o vencimento, consome o saldo e registra o período sem cobrança como Bônus aplicado.
+
+
 ## 1.4.50 — Baileys
 
 Integração do adaptador Baileys, proteção das sessões e regressões de digitação e fuso. Pareamento, digitação e entrega confirmados pelo titular em instância isolada. Node 20.20.2 aprovou 297 testes internos e 29 de navegador. Comprovante DPAPI válido para estas fontes. Sem reinício dos painéis nesta etapa.

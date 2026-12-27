@@ -1,3 +1,18 @@
+## 1.4.51 — Renovação por benefício
+
+- Clientes com aviso de bônus programado e saldo positivo continuam no dashboard com indicação dos meses disponíveis. O contador de avisos exclui esses clientes.
+- Avisos individuais, em lote e automáticos de 5, 2, 1 dia, vencimento, 1 hora e cobrança de vencidos são ignorados com auditoria.
+- A renovação pré-seleciona Benefício / Bônus para esses clientes. A transação atualiza o vencimento, consome o saldo e registra o período sem cobrança como Bônus aplicado.
+
+## Produção Ubuntu 1.4.50 — 21/12/2026
+
+- Google Cloud `julian-play-server`, projeto `vital-analogy-512519-m0`, zona `us-central1-a`. Tipo `e2-micro` (Always Free sujeito às condições e cotas do GCP), Ubuntu 24.04 x64, cerca de 1 GB RAM, swap de 4 GB e ZRAM de 60% da RAM. Código em `/opt/julian-play` e dados persistentes em `/var/lib/julian-play`.
+- PM2 sob `julian`, com `PM2_HOME=/home/julian/.pm2`. `julian-master` na porta 9000 e `julian-play-admin` na 10001 estavam online, com `/ready` HTTP 200 e versão 1.4.50. Cloudflare Tunnel expõe `https://painel.julianplay.com.br`; serviço cloudflared ativo.
+- WhatsApp usa `@whiskeysockets/baileys` em `config/whatsapp.js` e `services/conversaService.js`. Sessão persistente em `/var/lib/julian-play/.baileys_auth` com permissão 700. Reconexão automática salvo logout, presença de digitação renovada a cada 3 s e DDI internacional preservado sem adicionar 55 indevidamente. Último evento verificado `conectado`.
+- `services/mercadoPagoService.js` usa o Worker `https://mp-relay.kaka2002.workers.dev` devido ao timeout de saída direta para a API. O cabeçalho `X-Relay-Secret` é obtido de arquivo privado na VM. O serviço respeita Retry-After, aplica espera progressiva após 429 e marca relatórios concluídos para evitar novos downloads. Sincronização registrada com sucesso às 15:23:14 UTC e 188 relatórios marcados como concluídos.
+- O script `/usr/local/bin/backup-julian-play.sh` valida os quatro bancos SQLite com `quick_check`, inclui a sessão Baileys e mantém cópias compactadas em `/var/backups/julian-play` por 7 dias. O cron em `/etc/cron.d/julian-play-backup` está configurado como `30 3 * * *`. Com o fuso atual America/Sao_Paulo, o journal confirmou 03:30 de Brasília / 06:30 UTC. O horário informado de 00:30 / 03:30 UTC permanece pendente de ajuste do agendamento.
+- Windows desativado em 21/12/2026. `pm2 delete all` e `pm2 kill` concluídos. Portas 9000 e 10001 sem ouvintes, PIDs anteriores ausentes. `dump.pm2` e `dump.pm2.bak` verificados como `[]`. A tarefa `Julian Play - Iniciar PM2` está `Disabled`. Uma conexão transitória em `TIME_WAIT` não representa processo ouvindo.
+
 ## 1.4.50 — Migração Baileys
 
 - Referência 1.4.49, 08ed22cc, e stash Baileys 93a4d435. Adaptador em config/whatsapp.js mantém horários de São Paulo, limite de reconexões e bloqueio após logout. LID exige mapeamento real. Novo QR manual preserva a sessão anterior em pasta privada.

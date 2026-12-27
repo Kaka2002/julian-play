@@ -1,3 +1,4 @@
+const { temAvisoBonusProgramado, registrarAvisoVencimentoIgnorado } = require('./avisoBonusService');
 const { enviarMensagem } = require('./mensagemService');
 const {
     listarClientesParaAvisosProgramados,
@@ -146,6 +147,11 @@ async function verificarRenovacoes({ getClient, getStatusWhatsApp, diasAviso } =
         const aniversarios = 0;
 
         for (const cliente of clientes) {
+            if (temAvisoBonusProgramado(cliente)) {
+                await registrarAvisoVencimentoIgnorado(cliente, 'renovacao_automatica');
+                ignorados += 1;
+                continue;
+            }
             const destino = montarDestinoWhatsApp(cliente.telefone);
             const diasAntes = Number(cliente.diasAntes);
             const mensagem = await montarMensagemAvisoProgramado(cliente, diasAntes);
@@ -326,6 +332,11 @@ async function verificarClientesVencendoUmaHora({ getClient, getStatusWhatsApp }
         let ignorados = 0;
 
         for (const cliente of clientes) {
+            if (temAvisoBonusProgramado(cliente)) {
+                await registrarAvisoVencimentoIgnorado(cliente, 'uma_hora_automatica');
+                ignorados += 1;
+                continue;
+            }
             const destino = montarDestinoWhatsApp(cliente.telefone);
 
             if (!normalizarTelefone(cliente.telefone)) {
@@ -379,6 +390,11 @@ async function verificarClientesVencidosPorDias({ getClient, getStatusWhatsApp }
             const clientes = await listarClientesVencidosPorDiasParaAviso(agoraIso, aviso.dias, aviso.codigo);
 
             for (const cliente of clientes) {
+                if (temAvisoBonusProgramado(cliente)) {
+                    await registrarAvisoVencimentoIgnorado(cliente, 'vencidos_automaticos_' + aviso.dias);
+                    ignorados += 1;
+                    continue;
+                }
                 const destino = montarDestinoWhatsApp(cliente.telefone);
 
                 if (!normalizarTelefone(cliente.telefone)) {

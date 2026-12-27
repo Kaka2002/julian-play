@@ -1,3 +1,4 @@
+const { FORMA_BENEFICIO, temAvisoBonusProgramado, registrarAvisoVencimentoIgnorado } = require('../services/avisoBonusService');
 const { secaoComprovantesPagamento } = require('../services/comprovantesPagamentoView');
 const criarClientesAcoesRoute = require('./clientesAcoesRoute');
 const criarPendenciasRoute = require('./pendenciasRoute');
@@ -6085,8 +6086,10 @@ function secaoRenovacaoCliente(cliente = {}, listas = {}, pagamentos = []) {
         const nome = String(plano.nome || '').toLowerCase();
         return Number(plano.dias || 0) > 0 && !nome.includes('teste');
     });
-    const planoAtual = '';
-    const planoInicial = {};
+    const beneficioProgramado = temAvisoBonusProgramado(cliente);
+    const planoBeneficio = planos.find(plano => ehPlanoBonusMensal(plano) && mesesPlanoBonus(plano) === 1);
+    const planoInicial = beneficioProgramado && planoBeneficio ? planoBeneficio : {};
+    const planoAtual = planoInicial.id || '';
     const linhasHistorico = pagamentos.length
         ?pagamentos.map(pagamento => `<tr>
             <td>${escapar(formatarDataHoraCurta(pagamento.dataPagamento || pagamento.criadoEm))}</td>
@@ -6135,6 +6138,7 @@ function secaoRenovacaoCliente(cliente = {}, listas = {}, pagamentos = []) {
             </div>
             <span class="badge green">Vencimento atual: ${escapar(formatarDataHoraCurta(cliente.dataVencimento || cliente.vencimento))}</span>
         </div>
+        ${beneficioProgramado ? `<div class="notice success">Renovação por benefício (Bônus programado) · ${escapar(cliente.bonusMeses)} mês(es) disponíveis. Informe os dias para aplicar sem cobrança.</div>` : ''}
         <form class="fields client-form" id="formRenovarCliente" method="post" action="/clientes/${escapar(cliente.id)}/renovar">
             ${campo({
                 nome: 'tipoPlanoId',
@@ -6147,15 +6151,17 @@ function secaoRenovacaoCliente(cliente = {}, listas = {}, pagamentos = []) {
                 ]
             })}
             <input type="hidden" name="plano" id="renovarPlano" value="${escapar(planoInicial.nome || '')}">
-            ${campo({ nome: 'diasContrato', label: 'Dias de contrato', valor: '', tipo: 'number', attrs: 'id="renovarDiasContrato" min="1" required' })}
-            ${campo({ nome: 'valorPlano', label: 'Valor do Plano (R$)', valor: '', attrs: 'id="renovarValorPlano" inputmode="decimal" class="money-field" placeholder="0,00" required' })}
+            ${campo({ nome: 'diasContrato', label: 'Dias de contrato', valor: planoInicial.id ? 30 : '', tipo: 'number', attrs: 'id="renovarDiasContrato" min="1" required' })}
+            ${campo({ nome: 'valorPlano', label: 'Valor do Plano (R$)', valor: beneficioProgramado ? '0,00' : '', attrs: 'id="renovarValorPlano" inputmode="decimal" class="money-field" placeholder="0,00" required' })}
             ${campo({ nome: 'assinaturaApp', label: 'Assinatura App (R$)', valor: '0,00', attrs: 'id="renovarAssinaturaApp" inputmode="decimal" class="money-field" placeholder="0,00"' })}
             ${campo({
                 nome: 'formaPagamento',
                 label: 'Forma de pagamento',
-                attrs: 'required',
+                valor: beneficioProgramado ? FORMA_BENEFICIO : '',
+                attrs: 'id="renovarFormaPagamento" required',
                 opcoes: [
                     { valor: '', texto: 'Selecione...' },
+                    ...(beneficioProgramado ? [{ valor: FORMA_BENEFICIO, texto: FORMA_BENEFICIO }] : []),
                     { valor: 'Pix', texto: 'Pix' },
                     { valor: 'Dinheiro', texto: 'Dinheiro' },
                     { valor: 'Cartão de crédito', texto: 'Cartão de crédito' },
@@ -6206,6 +6212,9 @@ function secaoRenovacaoCliente(cliente = {}, listas = {}, pagamentos = []) {
                 const dias = document.getElementById('renovarDiasContrato');
                 const valor = document.getElementById('renovarValorPlano');
                 const form = document.getElementById('formRenovarCliente');
+                const forma = document.getElementById('renovarFormaPagamento');
+                const formaBeneficio = ${JSON.stringify(FORMA_BENEFICIO)};
+                const planoBeneficio = ${JSON.stringify(String(planoBeneficio?.id || ''))};
 
                 function atualizarPlanoRenovacao() {
                     const plano = planosRenovacao.find(item => String(item.id) === String(select?.value));
@@ -6215,7 +6224,25 @@ function secaoRenovacaoCliente(cliente = {}, listas = {}, pagamentos = []) {
                     valor.value = plano.valor || '';
                 }
 
-                select?.addEventListener('change', atualizarPlanoRenovacao);
+                forma?.addEventListener('change', () => {
+                    if (forma.value !== formaBeneficio && select.value === planoBeneficio) {
+                        select.value = '';
+                        planoNome.value = '';
+                        dias.value = '';
+                        valor.value = '';
+                    }
+                    if (forma.value === formaBeneficio && planoBeneficio) {
+                        select.value = planoBeneficio;
+                        atualizarPlanoRenovacao();
+                        valor.value = '0,00';
+                        document.getElementById('renovarAssinaturaApp').value = '0,00';
+                    }
+                });
+                select?.addEventListener('change', () => {
+                    if (forma?.value === formaBeneficio && select.value !== planoBeneficio) forma.value = '';
+                    atualizarPlanoRenovacao();
+                    if (forma?.value === formaBeneficio) valor.value = '0,00';
+                });
                 form?.addEventListener('submit', (event) => {
                     const botao = form.querySelector('button[type="submit"]');
                     if (form.dataset.enviando === '1') {
@@ -6371,6 +6398,7 @@ function planoDisponivelParaPix(plano) {
 }
 
 function secaoPixPlanoCliente(cliente = {}, planos = []) {
+    if (temAvisoBonusProgramado(cliente)) return '';
     if (!cliente.id) return '';
 
     const opcoes = [{ valor: '', texto: 'Plano atual do cliente' }, ...planos.filter(planoDisponivelParaPix)
@@ -6555,16 +6583,16 @@ function acoesRapidasCliente(cliente = {}, config = {}) {
             </div>
         </div>
         <div class="actions" style="padding:20px;gap:10px;flex-wrap:wrap;">
-            <form method="post" action="/clientes/${escapar(cliente.id)}/enviar-pix-plano" onsubmit="return event.submitter?.value === 'manual' || confirm('Enviar PIX pelo robô conectado?');">
+            ${temAvisoBonusProgramado(cliente) ? '' : `<form method="post" action="/clientes/${escapar(cliente.id)}/enviar-pix-plano" onsubmit="return event.submitter?.value === 'manual' || confirm('Enviar PIX pelo robô conectado?');">
                 <button class="button green" type="submit">${icon('financeiro')} Enviar PIX pelo robô</button>
                 <button class="button secondary" type="submit" name="modoEnvio" value="manual">Preparar PIX manual</button>
-            </form>
-            ${String(config.paypalAtivo) === '1' ?`<form method="post" action="/clientes/${escapar(cliente.id)}/enviar-paypal-plano" onsubmit="return confirm('Gerar e enviar o link PayPal do plano atual para este cliente?');">
+            </form>`}
+            ${!temAvisoBonusProgramado(cliente) && String(config.paypalAtivo) === '1' ?`<form method="post" action="/clientes/${escapar(cliente.id)}/enviar-paypal-plano" onsubmit="return confirm('Gerar e enviar o link PayPal do plano atual para este cliente?');">
                 <button class="button green" type="submit">${icon('financeiro')} Enviar PayPal</button>
             </form>` : ''}
-            <form method="post" action="/clientes/${escapar(cliente.id)}/enviar-aviso-vencimento" onsubmit="return confirm('Enviar aviso de vencimento próximo para este cliente?');">
+            ${temAvisoBonusProgramado(cliente) ? '' : `<form method="post" action="/clientes/${escapar(cliente.id)}/enviar-aviso-vencimento" onsubmit="return confirm('Enviar aviso de vencimento próximo para este cliente?');">
                 <button class="button green" type="submit">${icon('whats')} Enviar vencimento</button>
-            </form>
+            </form>`}
             <a class="button secondary" href="/clientes/${escapar(cliente.id)}/enviar-modelo">${icon('modelos')} Enviar modelo</a>
             <a class="button" href="#renovar">${icon('refresh')} Renovar</a>
             <a class="button secondary" href="#atendimentos">${icon('atendimento')} Atendimento</a>
@@ -6638,7 +6666,8 @@ function recomendacoesCliente(cliente = {}, pagamentos = [], atendimentos = []) 
     if (!String(cliente.plano || '').trim()) itens.push(['Plano incompleto', 'Escolha o plano para renovar e gerar cobranças corretamente.']);
     if (!String(vencimento || '').trim()) itens.push(['Sem vencimento', 'Informe a data de vencimento para aparecer no painel e nas cobranças.']);
     if (!pagamentos.length && !clienteEhTeste(cliente)) itens.push(['Sem financeiro', 'Envie a confirmação da assinatura ou registre a próxima renovação.']);
-    if (vencimentoExpirou(vencimento)) itens.push(['Cliente vencido', 'Enviar cobrança ou registrar renovação.']);
+    if (temAvisoBonusProgramado(cliente)) itens.push(['Renovação por benefício (Bônus programado)', `${cliente.bonusMeses} mês(es) disponíveis. Acesse Renovar cliente e aplique o benefício sem cobrança.`]);
+    else if (vencimentoExpirou(vencimento)) itens.push(['Cliente vencido', 'Enviar cobrança ou registrar renovação.']);
     else if (!clienteEhTeste(cliente) && vencimentoNoIntervalo(vencimento, new Date(), new Date(Date.now() + 7 * 86400000))) itens.push(['Vencimento próximo', 'Enviar aviso de vencimento e PIX do plano.']);
     if (abertos.length) itens.push(['Atendimento aberto', `${abertos.length} atendimento(s) precisam de acompanhamento.`]);
 
@@ -6878,7 +6907,7 @@ function formularioCliente(cliente = {}, listas = {}, opcoesFormulario = {}) {
                     { valor: 'aplicado', texto: 'Bônus aplicado' }
                 ]
             })}
-            <div class="helper full">No estado programado e com saldo disponível, os avisos de 5, 2, 1 dia, vencimento e 1 hora antes usam a mensagem de agradecimento com campanha e período. Ao salvar nova data de início ou vencimento, o estado passa para Bônus aplicado.</div>
+            <div class="helper full">No estado programado e com saldo disponível, os avisos de vencimento e cobranças são ignorados. Use a renovação por benefício para consumir o saldo e marcar Bônus aplicado.</div>
             <label class="toggle-line full">
                 <input type="checkbox" name="whatsappMarketingConsentimento" value="1" ${Number(cliente.whatsappMarketingConsentimento || 0) === 1 ?'checked' : ''}>
                 <span>Cliente autorizou receber campanhas pelo WhatsApp</span>
@@ -8280,6 +8309,7 @@ function cardVencimento(cliente) {
         <div>
             <div class="client-name">${escapar(cliente.nome)} ${marcadorTeste}</div>
             <div class="helper">${escapar(cliente.telefone || '')}</div>
+            ${temAvisoBonusProgramado(cliente) ? `<span class="badge green">Receberá bônus na próxima renovação</span><div class="helper">${escapar(cliente.bonusMeses)} mês(es) de bônus disponíveis</div>` : ''}
         </div>
         <div>
             <div class="due ${classeVencimento}" data-vencimento-restante="${escapar(vencimento)}" data-prefixo="dashboard">${escapar(textoVencimento(cliente))}</div>
@@ -8287,9 +8317,9 @@ function cardVencimento(cliente) {
         </div>
         <span class="badge ${statusClasse(cliente.status)}">${escapar(cliente.status || '-')}</span>
         <div class="row-actions">
-            <form method="post" action="/clientes/${escapar(cliente.id)}/enviar-aviso-vencimento" onsubmit="return confirm('Enviar aviso de vencimento próximo para este cliente?');">
+            ${temAvisoBonusProgramado(cliente) ? '' : `<form method="post" action="/clientes/${escapar(cliente.id)}/enviar-aviso-vencimento" onsubmit="return confirm('Enviar aviso de vencimento próximo para este cliente?');">
                 <button class="button secondary icon-only" type="submit" title="Enviar aviso de vencimento">${icon('whats')}</button>
-            </form>
+            </form>`}
             <a class="button secondary" href="/clientes/${escapar(cliente.id)}/editar" aria-label="Ver cadastro de ${escapar(cliente.nome)}">Ver cadastro</a>
         </div>
     </div>`;
@@ -8371,7 +8401,7 @@ function dashboard(clientes, pagina = 1, porPagina = DASHBOARD_VENCIMENTOS_POR_P
         ${metricCard({ label: 'Atendimentos', valor: suporteAberto, nota: `${Number(resumoSuporte.urgentes || 0)} urgente(s)`, tipo: suporteAberto ?'orange' : 'green', icone: 'atendimento' })}
         ${metricCard({ label: 'CRM', valor: Number(resumoComercial.ativos || 0), nota: `${Number(resumoComercial.retornosHoje || 0)} retorno(s)`, tipo: resumoComercial.ativos ?'info' : 'green', icone: 'crm' })}
     </section>`;
-    const totalVencimentos = `<span data-dashboard-total>${proximos.length}</span>`;
+    const totalVencimentos = `<span data-dashboard-total>${proximos.filter(cliente => !temAvisoBonusProgramado(cliente)).length}</span>`;
     const vencimentos = `<div data-dashboard-due-list>${proximosPaginados.itens.length ?proximosPaginados.itens.map(cardVencimento).join('') : '<div class="empty">Nenhum cliente vencendo nos próximos dias.</div>'}</div>
         <div data-dashboard-paginacao>${paginacao({
             base: '/clientes',
@@ -11416,6 +11446,11 @@ router.post('/clientes/acoes-lote', async (req, res) => {
             continue;
         }
 
+        if (temAvisoBonusProgramado(cliente)) {
+            await registrarAvisoVencimentoIgnorado(cliente, 'acao_lote_' + acao, req.usuarioPainel || 'sistema');
+            ignorados += 1;
+            continue;
+        }
         const expirado = vencimentoExpirou(vencimento);
         if ((acao === 'cobranca' && !expirado) || (acao === 'aviso' && expirado && !clienteTesteExpirado(cliente))) {
             ignorados += 1;
@@ -11776,6 +11811,11 @@ router.post('/clientes/cobrar-vencidos', async (req, res) => {
     let ignorados = 0;
 
     for (const cliente of clientes) {
+        if (temAvisoBonusProgramado(cliente)) {
+            await registrarAvisoVencimentoIgnorado(cliente, 'cobranca_vencidos', req.usuarioPainel || 'sistema');
+            ignorados += 1;
+            continue;
+        }
         const telefone = normalizarTelefone(cliente.telefone);
         const vencimento = cliente.vencimentoEfetivo || cliente.dataVencimento || cliente.vencimento;
 
