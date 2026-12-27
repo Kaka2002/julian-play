@@ -4,6 +4,29 @@ const fs = require('fs');
 const path = require('path');
 const raiz = path.resolve(__dirname, '..');
 
+test('relay Mercado Pago é opcional e protege o segredo e o destino', async () => {
+  const vm = require('node:vm');
+  const fonte = fs.readFileSync(path.join(raiz, 'services', 'mercadoPagoService.js'), 'utf8');
+  const trecho = fonte.slice(fonte.indexOf('function fetchMercadoPagoRelay('), fonte.indexOf('async function requisicaoMercadoPago('));
+  const chamadas = [];
+  const contexto = {
+    URL, process: { env: {} },
+    require: () => ({ readFileSync: () => 'segredo-ficticio' }),
+    fetch: (url, opcoes) => { chamadas.push({ url: String(url), opcoes }); return Promise.resolve({ ok: true }); }
+  };
+  vm.runInNewContext(trecho, contexto);
+  await contexto.fetchMercadoPagoRelay('https://api.mercadopago.com/v1/teste');
+  assert.equal(chamadas[0].url, 'https://api.mercadopago.com/v1/teste');
+  contexto.process.env.MERCADO_PAGO_RELAY_URL = 'https://relay.exemplo.test';
+  contexto.process.env.MERCADO_PAGO_RELAY_SECRET_FILE = '/privado/segredo';
+  await contexto.fetchMercadoPagoRelay('https://api.mercadopago.com/v1/teste?a=1', { headers: { Authorization: 'Bearer ficticio' } });
+  assert.equal(chamadas[1].url, 'https://relay.exemplo.test/v1/teste?a=1');
+  assert.equal(chamadas[1].opcoes.headers['X-Relay-Secret'], 'segredo-ficticio');
+  assert.equal(chamadas[1].opcoes.redirect, 'error');
+  contexto.process.env.MERCADO_PAGO_RELAY_URL = 'http://relay.exemplo.test';
+  assert.throws(() => contexto.fetchMercadoPagoRelay('https://api.mercadopago.com/v1/teste'), /inválida/);
+});
+
 test('saldo do relatório usa total explícito, aceita zero e não soma rendimentos novamente', () => {
   const vm = require('node:vm');
   const fonte = fs.readFileSync(path.join(raiz, 'services', 'mercadoPagoService.js'), 'utf8');

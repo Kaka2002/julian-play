@@ -46,11 +46,77 @@ async function notificarEventoPix(config, tipo, nivel, mensagem, detalhes = {}) 
     }
 }
 
+function estadoEsperaRelatorioMP(config) {
+    try {
+        const estado = JSON.parse(config.mercadoPagoRelatorioEsperaV1 || '{}');
+        return { ate: Number(estado.ate) || 0, falhas: Number(estado.falhas) || 0 };
+    } catch (_) { return { ate: 0, falhas: 0 }; }
+}
+
+function erroEsperaRelatorioMP(ate) {
+    const erro = new Error('Mercado Pago: limite de consultas atingido. Aguarde ate ' + new Date(ate).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' }) + ' para tentar novamente.');
+    erro.codigo = 'MP_RELATORIO_EM_ESPERA';
+    return erro;
+}
+
+async function verificarEsperaRelatorioMP(config) {
+    const estado = estadoEsperaRelatorioMP(config || await obterConfiguracoes());
+    if (estado.ate > Date.now()) throw erroEsperaRelatorioMP(estado.ate);
+    return estado;
+}
+
+async function baixarRelatorioMercadoPago(url, options) {
+    const estado = await verificarEsperaRelatorioMP();
+    const resposta = await fetchMercadoPagoRelay(url, options);
+    if (resposta.status === 429) {
+        const agora = Date.now();
+        const cabecalho = resposta.headers.get('retry-after');
+        let servidor = 0;
+        if (cabecalho) {
+            if (/^\d+$/.test(cabecalho.trim())) servidor = agora + Number(cabecalho.trim()) * 1000;
+            else servidor = Date.parse(cabecalho) || 0;
+        }
+        const falhas = Math.min(estado.falhas + 1, 20);
+        const espera = Math.min(3600000, 60000 * Math.pow(2, falhas - 1));
+        const ate = Math.max(agora + espera, Number.isFinite(servidor) ? servidor : 0);
+        await salvarConfiguracao('mercadoPagoRelatorioEsperaV1', JSON.stringify({ ate, falhas }));
+        throw erroEsperaRelatorioMP(ate);
+    }
+    if (resposta.ok && estado.falhas) {
+        await salvarConfiguracao('mercadoPagoRelatorioEsperaV1', JSON.stringify({ ate: 0, falhas: 0 }));
+    }
+    return resposta;
+}
+
+function chaveRelatorioImportadoMP(relatorio) {
+    return crypto.createHash('sha256').update(JSON.stringify([
+        relatorio.file_name, relatorio.begin_date, relatorio.end_date,
+        relatorio.generation_date || relatorio.date_created || relatorio.last_modified || ''
+    ])).digest('hex');
+}
+
+function fetchMercadoPagoRelay(url, options = {}) {
+    const relay = String(process.env.MERCADO_PAGO_RELAY_URL || '').trim();
+    if (!relay) return fetch(url, options);
+    const destino = new URL(relay);
+    if (destino.protocol !== 'https:' || destino.username || destino.password || destino.pathname !== '/' || destino.search || destino.hash) {
+        throw new Error('URL do relay Mercado Pago inválida.');
+    }
+    const arquivo = String(process.env.MERCADO_PAGO_RELAY_SECRET_FILE || '').trim();
+    if (!arquivo) throw new Error('Arquivo do segredo do relay Mercado Pago não configurado.');
+    const secret = require('fs').readFileSync(arquivo, 'utf8').trim();
+    if (!secret) throw new Error('Segredo do relay Mercado Pago indisponivel.');
+    const origem = new URL(url);
+    return fetch(new URL(destino.origin + origem.pathname + origem.search), {
+        ...options, redirect: 'error', headers: { ...options.headers, 'X-Relay-Secret': secret }
+    });
+}
+
 async function requisicaoMercadoPago(caminho, accessToken, opcoes = {}) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 15000);
     try {
-        const resposta = await fetch(`https://api.mercadopago.com${caminho}`, {
+        const resposta = await fetchMercadoPagoRelay(`https://api.mercadopago.com${caminho}`, {
             ...opcoes,
             signal: controller.signal,
             headers: {
@@ -110,13 +176,14 @@ async function guardarSaldoRelatorio(linhas, relatorio) {
 
 async function consultarSaldoRelatorioMercadoPago() {
     const config = await obterConfiguracoes();
+    await verificarEsperaRelatorioMP(config);
     const token = config.mercadoPagoAccessToken;
     if (!token) throw new Error('Configure o Access Token do Mercado Pago em Manutenção.');
     const lista = await requisicaoMercadoPago('/v1/account/release_report/list', token);
     const relatorio = (Array.isArray(lista) ? lista : []).filter(item => relatorioDisponivel(item) && item.file_name && Number.isFinite(Date.parse(item.end_date)))
         .sort((a, b) => Date.parse(b.end_date) - Date.parse(a.end_date) || Date.parse(b.generation_date || 0) - Date.parse(a.generation_date || 0))[0];
     if (!relatorio) throw new Error('Nenhum relatório Mercado Pago disponível para consultar o saldo.');
-    const resposta = await fetch(`https://api.mercadopago.com/v1/account/release_report/${encodeURIComponent(relatorio.file_name)}`, { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(15000) });
+    const resposta = await baixarRelatorioMercadoPago(`https://api.mercadopago.com/v1/account/release_report/${encodeURIComponent(relatorio.file_name)}`, { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(15000) });
     if (!resposta.ok) throw new Error(`Falha ao consultar saldo do relatório Mercado Pago (HTTP ${resposta.status}).`);
     const saldo = await guardarSaldoRelatorio(csvLinhas(await resposta.text()), relatorio);
     if (!saldo) throw new Error('O relatório não possui um saldo total válido. O saldo anterior foi preservado.');
@@ -323,6 +390,10 @@ async function atualizarArquivoRelatorioPendente(accessToken, config) {
 
 async function executarImportacaoRendimentosMercadoPago(opcoes = {}) {
     const config = await obterConfiguracoes();
+    try { await verificarEsperaRelatorioMP(config); } catch (erro) {
+        if (erro.codigo !== 'MP_RELATORIO_EM_ESPERA' || opcoes.atualizarHistorico) throw erro;
+        return { arquivo: '', importados: 0, movimentosImportados: 0, pendente: true, solicitadoHoje: false };
+    }
     const accessToken = String(config.mercadoPagoAccessToken || '').trim();
     if (!accessToken) throw new Error('Configure primeiro o Access Token do Mercado Pago em Manutenção.');
     await atualizarArquivoRelatorioPendente(accessToken, config);
@@ -342,8 +413,15 @@ async function executarImportacaoRendimentosMercadoPago(opcoes = {}) {
     }
     const { criarRendimentoMercadoPagoSeAusente } = require('./rendimentosFinanceirosService');
     let importados = 0; let movimentosImportados = 0;
+    let concluidos = {};
+    try {
+        const dados = JSON.parse(config.mercadoPagoRelatoriosImportadosV1 || '{}');
+        if (dados && typeof dados === 'object' && !Array.isArray(dados)) concluidos = dados;
+    } catch (_) { /* Reprocessa com deduplicacao se o controle estiver invalido. */ }
     for (const relatorio of relatoriosProcessados) {
-        const resposta = await fetch(`https://api.mercadopago.com/v1/account/release_report/${encodeURIComponent(relatorio.file_name)}`, { headers: { Authorization: `Bearer ${accessToken}` }, signal: AbortSignal.timeout(15000) });
+        const chave = chaveRelatorioImportadoMP(relatorio);
+        if (concluidos[chave]) continue;
+        const resposta = await baixarRelatorioMercadoPago(`https://api.mercadopago.com/v1/account/release_report/${encodeURIComponent(relatorio.file_name)}`, { headers: { Authorization: `Bearer ${accessToken}` }, signal: AbortSignal.timeout(15000) });
         if (!resposta.ok) throw new Error(`Mercado Pago: não foi possível baixar o relatório (${resposta.status}).`);
         const linhas = csvLinhas(await resposta.text());
         await guardarSaldoRelatorio(linhas, relatorio);
@@ -364,6 +442,8 @@ async function executarImportacaoRendimentosMercadoPago(opcoes = {}) {
             const rendimento = await criarRendimentoMercadoPagoSeAusente({ descricao: 'Rendimento Mercado Pago', valor: moedaTexto(valor), dataRecebimento: dataRelatorio(item), instituicao: 'Mercado Pago', observacoes: `Importado do relatório ${relatorio.file_name}. Operação: ${identificador}` }, identificador, relatorio.file_name, [anterior]);
             if (rendimento) importados += 1;
         }
+        concluidos[chave] = true;
+        await salvarConfiguracao('mercadoPagoRelatoriosImportadosV1', JSON.stringify(concluidos));
     }
     const hoje = diaSaoPaulo();
     const manualProcessado = relatorioManualFoiProcessado(relatorios, relatorioPendente);
