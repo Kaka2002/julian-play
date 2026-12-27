@@ -2,6 +2,7 @@
 
 ## 1.4.52 — Bônus mensal e trimestral
 
+- Publicação da versão 1.4.52 concluída em 27/12/2026.
 - Validação local com Node 20.20.2 concluiu 303 testes internos e 30 de navegador em clone isolado.
 - Planos de 30 e 90 dias aplicam benefício sem cobrança e consomem os créditos mais antigos primeiro.
 - O aviso permanece programado enquanto houver saldo. A ficha mostra créditos ativos, justificativa financeira e confirmação da renovação pelo WhatsApp.

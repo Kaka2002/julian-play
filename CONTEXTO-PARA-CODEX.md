@@ -27,6 +27,7 @@
 
 ## 1.4.52 — Bônus mensal e trimestral
 
+- Publicação da versão 1.4.52 confirmada. A validação física de envio comercial e de gestão permanece pendente.
 - Validação local com Node 20.20.2 aprovou 303 testes internos e 30 de navegador. As suítes foram executadas separadamente no clone de fontes idênticas após oscilação do teste de tempo no staging. Comprovante DPAPI autenticado.
 - O editor e a renovação oferecem 30 ou 90 dias conforme o saldo. O servidor calcula dias civis, preserva o preço contratado e registra o período sem cobrança.
 - A transação consome créditos FIFO, registra a campanha na justificativa e mantém o aviso programado até zerar o saldo. A ficha exibe créditos ativos e recarrega após salvar.
