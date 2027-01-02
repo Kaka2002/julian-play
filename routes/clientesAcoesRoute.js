@@ -283,7 +283,8 @@ router.post('/clientes/salvar', async (req, res) => {
         const listas = await obterListasCliente();
         await renderizar(res, {
             titulo: 'Salvar cliente',
-            conteudo: `${formularioCliente(req.body, listas)}<div class="notice">${escapar(err.message)}</div>`,
+            conteudo: formularioCliente(req.body, listas),
+            mensagem: err.message,
             ativo: 'clientes'
         });
     }

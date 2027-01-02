@@ -21,8 +21,9 @@ async function prepararIndicacaoCadastro(dados) {
     if (mac(dados.enderecoMac) && mac(dados.enderecoMac) === mac(indicador.enderecoMac)) throw new Error('Indicador e indicado não podem usar o mesmo MAC.');
     const campanhaChave = String(dados.campanhaIndicacaoChave || '');
     if (campanhaChave && !['campanha_amizade_presente', 'campanha_indique_ganhe_tres_meses'].includes(campanhaChave)) throw new Error('Campanha de indicação inválida.');
-    if (!existente) {const ativa=await indicacoes.obterCampanhaAtiva();if(!ativa||campanhaChave&&campanhaChave!==ativa.chave)throw new Error('Nenhuma campanha vigente para criar bônus. Defina a validade e ative a campanha em Modelos.');}
-    return { indicadorId, nome: indicador.nome, existente, campanhaChave };
+    const ativa = existente ? null : await indicacoes.obterCampanhaAtiva();
+    if (ativa && campanhaChave && campanhaChave !== ativa.chave) throw new Error('A campanha selecionada não está vigente.');
+    return { indicadorId, nome: indicador.nome, existente, campanhaChave, edicaoId: ativa?.id || null };
 }
 
 async function concluirIndicacaoCadastro(preparo, cliente) {
@@ -30,7 +31,19 @@ async function concluirIndicacaoCadastro(preparo, cliente) {
     if (!preparo.existente) {
         const atual = await get("SELECT * FROM programa_indicacoes WHERE indicadoClienteId = ? AND status <> 'cancelada'", [cliente.id]);
         if (atual && Number(atual.indicadorClienteId) !== preparo.indicadorId) throw new Error('A indicação foi vinculada a outro cliente; revise em Campanhas.');
-        if (!atual) await indicacoes.registrarIndicacao({ indicadorClienteId: preparo.indicadorId, indicadoClienteId: cliente.id, campanhaChave: preparo.campanhaChave });
+        if (!atual) {
+            if (preparo.edicaoId) {
+                await indicacoes.registrarIndicacao({ indicadorClienteId: preparo.indicadorId, indicadoClienteId: cliente.id, campanhaChave: preparo.campanhaChave, edicaoId: preparo.edicaoId });
+            } else {
+                // Preserva o vínculo pessoal sem atribuir uma edição ou gerar bônus.
+                const inserido = await run(`INSERT INTO programa_indicacoes
+                    (indicadorClienteId, indicadoClienteId, campanhaChave, beneficioMeses, status, campanhaEdicaoId)
+                    SELECT ?, ?, '', 0, 'aguardando_campanha', NULL
+                    WHERE NOT EXISTS (SELECT 1 FROM programa_indicacoes WHERE indicadoClienteId = ? AND status <> 'cancelada')`,
+                [preparo.indicadorId, cliente.id, cliente.id]);
+                if (!inserido) throw new Error('Este indicado já possui uma indicação.');
+            }
+        }
     }
     await indicacoes.processarCreditosIndicacoes();
 }

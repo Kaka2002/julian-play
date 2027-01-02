@@ -67,7 +67,7 @@ async function registrarIndicacao(dados = {}) {
     const ativa = await obterCampanhaAtiva();
     const campanha = ativa;
     if (dados.campanhaChave && !REGRAS[dados.campanhaChave]) throw new Error('Campanha de indicação inválida.');
-    if (!campanha || dados.campanhaChave && dados.campanhaChave!==campanha.chave) throw new Error('Nenhuma campanha vigente para esta indicação. Defina a validade e ative a campanha em Modelos.');
+    if (!campanha || dados.edicaoId && Number(dados.edicaoId) !== Number(campanha.id) || dados.campanhaChave && dados.campanhaChave!==campanha.chave) throw new Error('Nenhuma campanha vigente para esta indicação. Defina a validade e ative a campanha em Modelos.');
     const base=await buscarUm(`SELECT COALESCE(MAX(id),0) AS ate,COUNT(*) AS quantidade FROM cliente_pagamentos WHERE clienteId=? AND COALESCE(excluidoEm,'')='' AND CAST(REPLACE(COALESCE(valorTotal,'0'),',','.') AS REAL)>0 AND lower(COALESCE(formaPagamento,'')) NOT LIKE '%bonus%' AND lower(COALESCE(formaPagamento,'')) NOT LIKE '%bônus%' AND lower(COALESCE(plano,'')) NOT LIKE '%teste%'`,[indicadoId]);
     // Um indicado não pode ser reaproveitado em outra campanha ou por outro indicador.
     const existente = await buscarUm("SELECT id FROM programa_indicacoes WHERE indicadoClienteId = ? AND status <> 'cancelada'", [indicadoId]);
@@ -112,7 +112,7 @@ const pagamentosValidosSql = `(SELECT MAX(0, COUNT(DISTINCT COALESCE(NULLIF(paga
 
 const consultaIndicacoes = `SELECT indicacao.*, indicador.nome AS indicadorNome, indicador.telefone AS indicadorTelefone,
     indicado.nome AS indicadoNome, indicado.telefone AS indicadoTelefone, indicado.dataVencimento AS indicadoDataVencimento,
-    CASE WHEN indicacao.status = 'aguardando_assinatura' THEN 0 ELSE ${pagamentosValidosSql} END AS pagamentosValidos
+    CASE WHEN indicacao.status IN ('aguardando_assinatura','aguardando_campanha') THEN 0 ELSE ${pagamentosValidosSql} END AS pagamentosValidos
     FROM programa_indicacoes indicacao
     JOIN clientes indicador ON indicador.id = indicacao.indicadorClienteId
     JOIN clientes indicado ON indicado.id = indicacao.indicadoClienteId

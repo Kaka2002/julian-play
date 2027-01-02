@@ -93,7 +93,8 @@ function criarPaineisRoute(deps = {}) {
             res.status(400);
             return renderizar(res, {
                 titulo: 'Salvar painel',
-                conteudo: `${formularioPainel(req.body)}<div class="notice">${escapar(err.message)}</div>`,
+                conteudo: formularioPainel(req.body),
+                mensagem: err.message,
                 ativo: 'paineis'
             });
         }

@@ -6902,8 +6902,8 @@ function formularioCliente(cliente = {}, listas = {}, opcoesFormulario = {}) {
                 opcoes: [{ valor: '', texto: cliente.indicadoPor ? `Nome anterior: ${cliente.indicadoPor} — selecione o cadastro` : 'Sem indicação cadastrada' }, ...(listas.indicadores || []).filter(i => Number(i.id) !== Number(cliente.id) && !i.anonimizadoEm).map(i => ({ valor: i.id, texto: `${i.nome} — ID ${i.id}` }))]
             })}
             <input type="hidden" name="indicadoPor" value="${escapar(cliente.indicadoPor || '')}">
-            ${campo({ nome: 'campanhaIndicacaoChave', label: 'Campanha desta indicação', tipo: 'select', valor: indicacaoCadastro?.campanhaChave || cliente.campanhaIndicacaoChave || listas.campanhaIndicacao?.chave || '', attrs: indicacaoCadastro ? 'disabled' : '', opcoes: [{ valor: '', texto: 'Selecione a campanha de origem' }, ...campanhasIndicacao.map(c => ({ ...c, texto: `${c.texto}${c.valor === listas.campanhaIndicacao?.chave ? ' — ativa' : ' — não ativa'}` }))] })}
-            <div class="field-note" style="grid-column:1 / -1;">Campanha ativa: ${escapar(listas.campanhaIndicacao?.titulo || 'Nenhuma campanha de indicação ativa')}. O vínculo e os bônus anteriores mantêm a campanha de origem. Para saldo antigo sem origem, use “Ver origem e histórico de bônus / identificar saldo antigo”, sem adicionar saldo novamente.</div>
+            ${campo({ nome: 'campanhaIndicacaoChave', label: 'Campanha desta indicação', tipo: 'select', valor: indicacaoCadastro ? indicacaoCadastro.campanhaChave : listas.campanhaIndicacao?.chave || '', attrs: indicacaoCadastro || !listas.campanhaIndicacao ? 'disabled' : '', opcoes: [{ valor: '', texto: 'Sem campanha' }, ...campanhasIndicacao.map(c => ({ ...c, texto: `${c.texto}${c.valor === listas.campanhaIndicacao?.chave ? ' — ativa' : ' — não ativa'}` }))] })}
+            <div class="field-note" style="grid-column:1 / -1;">Campanha ativa: ${escapar(listas.campanhaIndicacao?.titulo || 'Nenhuma campanha de indicação ativa')}. É possível salvar o vínculo de indicação sem campanha ativa. Nesse caso, ele fica sem edição e não gera bônus. O vínculo e os bônus anteriores mantêm a campanha de origem. Para saldo antigo sem origem, use “Ver origem e histórico de bônus / identificar saldo antigo”, sem adicionar saldo novamente.</div>
             ${opcoesMulti('tags', 'Tags/Categorias', TAGS_CLIENTE.map(nome => ({ nome })), tagsSelecionadas, 'Adicionar tag...')}
             ${campo({ nome: 'bonusMeses', label: 'Bônus disponíveis (meses)', valor: cliente.bonusMeses || 0, tipo: 'number', attrs: 'min="0" step="1"' })}
             <input type="hidden" name="bonusMesesOriginal" value="${escapar(cliente.bonusMeses || 0)}">
@@ -9409,14 +9409,15 @@ function telaIndicacoes({ clientes = [], indicacoes = { itens: [], campanha: nul
         const situacao = liberado ? `${item.beneficioMeses} mês(es) creditado(s)`
             : item.status === 'cancelada' ? 'Cancelada'
                 : item.status === 'expirada' ? 'Encerrada — não participa de novas campanhas'
+                : item.status === 'aguardando_campanha' ? 'Vínculo registrado sem campanha'
                 : item.status === 'aguardando_assinatura' ? 'Aguardando primeira assinatura com plano ativo'
                 : !item.campanhaAtiva ? 'Aguardando ativação desta campanha'
                     : Number(item.pagamentosValidos) >= regra.pagamentos ? 'Renovações cumpridas; aguardando grupo da campanha'
                         : 'Aguardando renovações';
         return `<tr><td data-label="Indicador">${escapar(item.indicadorNome)}</td>
             <td data-label="Indicado">${escapar(item.indicadoNome)}</td>
-            <td data-label="Campanha">${escapar(regra?.titulo || item.campanhaChave)} · ${escapar(item.beneficioMeses)} mês(es)${item.campanhaEdicaoId?` · edição #${escapar(item.campanhaEdicaoId)}`:''}</td>
-            <td data-label="Renovações">${escapar(item.pagamentosValidos)} / ${escapar(regra?.pagamentos || 3)}</td>
+            <td data-label="Campanha">${item.status === 'aguardando_campanha' ? 'Sem campanha' : `${escapar(regra?.titulo || item.campanhaChave)} · ${escapar(item.beneficioMeses)} mês(es)`}${item.campanhaEdicaoId?` · edição #${escapar(item.campanhaEdicaoId)}`:''}</td>
+            <td data-label="Renovações">${item.status === 'aguardando_campanha' ? '—' : `${escapar(item.pagamentosValidos)} / ${escapar(regra?.pagamentos || 3)}`}</td>
             <td data-label="Situação">${escapar(situacao)}${item.creditoId ?`<div class="helper">Crédito #${escapar(item.creditoId)} · ${escapar(item.beneficioLiberadoEm)}</div>` : ''}</td>
             <td data-label="Ações"><a class="button secondary" href="/clientes/${escapar(item.indicadorClienteId)}/editar">Usar bônus</a>
                 ${['ativa', 'aguardando_assinatura'].includes(item.status) ?`<form method="post" action="/indicacoes/${escapar(item.id)}/cancelar" onsubmit="return confirm('Cancelar esta indicação?');"><button class="button secondary" type="submit">Cancelar</button></form>` : ''}</td></tr>`;
@@ -11359,7 +11360,8 @@ router.post('/modelos/salvar', async (req, res) => {
         res.status(400);
         await renderizar(res, {
             titulo: 'Salvar modelo',
-            conteudo: `${formularioModelo(req.body)}<div class="notice">${escapar(err.message)}</div>`,
+            conteudo: formularioModelo(req.body),
+            mensagem: err.message,
             ativo: 'modelos'
         });
     }

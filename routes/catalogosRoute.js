@@ -29,7 +29,7 @@ function criarCatalogosRoute(deps = {}) {
             return res.redirect('/planos?mensagem=Plano salvo com sucesso');
         } catch (err) {
             res.status(400);
-            return renderizar(res, { titulo: 'Salvar plano', conteudo: `${formularioPlano(req.body)}<div class="notice">${escapar(err.message)}</div>`, ativo: 'planos' });
+            return renderizar(res, { titulo: 'Salvar plano', conteudo: formularioPlano(req.body), mensagem: err.message, ativo: 'planos' });
         }
     });
     router.post('/planos/:id/excluir', async (req, res) => {
@@ -55,7 +55,7 @@ function criarCatalogosRoute(deps = {}) {
         try { await salvarApp(req.body); return res.redirect('/apps?mensagem=App salvo com sucesso'); }
         catch (err) {
             res.status(400);
-            return renderizar(res, { titulo: 'Salvar app', conteudo: `${formularioApp(req.body)}<div class="notice">${escapar(err.message)}</div>`, ativo: 'apps' });
+            return renderizar(res, { titulo: 'Salvar app', conteudo: formularioApp(req.body), mensagem: err.message, ativo: 'apps' });
         }
     });
     router.post('/apps/:id/excluir', async (req, res) => {
@@ -77,7 +77,7 @@ function criarCatalogosRoute(deps = {}) {
         try { await salvarDispositivo(req.body); return res.redirect('/dispositivos?mensagem=Dispositivo salvo com sucesso'); }
         catch (err) {
             res.status(400);
-            return renderizar(res, { titulo: 'Salvar dispositivo', conteudo: `${formularioDispositivo(req.body)}<div class="notice">${escapar(err.message)}</div>`, ativo: 'dispositivos' });
+            return renderizar(res, { titulo: 'Salvar dispositivo', conteudo: formularioDispositivo(req.body), mensagem: err.message, ativo: 'dispositivos' });
         }
     });
     router.post('/dispositivos/:id/excluir', async (req, res) => {

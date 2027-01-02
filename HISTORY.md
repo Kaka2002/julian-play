@@ -1,5 +1,9 @@
 # Histórico do Julian Play
 
+## 1.4.53 — Indicação pessoal e avisos no topo
+
+- O cadastro aceita indicações pessoais sem campanha vigente. Os erros de salvamento aparecem no topo dos formulários.
+
 ## 1.4.52 — Bônus mensal e trimestral
 
 - Publicação da versão 1.4.52 concluída em 27/12/2026.

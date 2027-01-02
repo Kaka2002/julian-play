@@ -30,6 +30,26 @@ function isolated(code) {
     try { assert.equal(result.stdout, 'ok'); } finally { removerAmbiente(result.ambiente); }
 }
 
+test('cadastro preserva indicador sem campanha vigente e sem gerar bônus', () => isolated(`
+ const cadastro=require('./services/cadastroIndicacaoService');
+ const clientes=require('./services/clientes');
+ const dados={id:2,indicadorClienteId:'1',telefone:'5511900000002'};
+ const preparo=await cadastro.prepararIndicacaoCadastro(dados);
+ assert.equal(preparo.edicaoId,null);
+ const salvo=await clientes.salvarCliente({...await clientes.buscarClientePorId(2),indicadoPor:preparo.nome});
+ await cadastro.concluirIndicacaoCadastro(preparo,salvo);
+ await cadastro.concluirIndicacaoCadastro(await cadastro.prepararIndicacaoCadastro(dados),salvo);
+ const vinculo=await get('SELECT * FROM programa_indicacoes WHERE indicadoClienteId=2');
+ assert.equal(vinculo.indicadorClienteId,1);
+ assert.equal(vinculo.status,'aguardando_campanha');
+ assert.equal(vinculo.campanhaEdicaoId,null);
+ assert.equal(await saldo(),0);
+ await campanha('campanha_amizade_presente');
+ await svc.processarCreditosIndicacoes();
+ assert.equal(await saldo(),0);
+ assert.equal((await get('SELECT status FROM programa_indicacoes WHERE indicadoClienteId=2')).status,'aguardando_campanha');
+`));
+
 test('primeira assinatura e sua duplicação não contam; somente renovação gera bônus', () => isolated(`
  await run('DELETE FROM cliente_pagamentos WHERE clienteId=2');
  await campanha('campanha_amizade_presente');

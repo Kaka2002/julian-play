@@ -25,6 +25,10 @@
 
 # Contexto operacional — Julian Play
 
+## 1.4.53 — Indicação pessoal e avisos no topo
+
+- O vínculo pessoal fica em aguardando_campanha, sem edição, contagem de renovações ou bônus retroativo. A ficha preserva o indicador. O servidor confere a edição ao registrar uma participação com campanha. Testes locais no Node 20.20.2 aprovaram 304 internos e 30 de navegador. A rota isolada confirmou novo teste grátis com indicador e aviso antes do formulário.
+
 ## 1.4.52 — Bônus mensal e trimestral
 
 - Publicação da versão 1.4.52 confirmada. A validação física de envio comercial e de gestão permanece pendente.
